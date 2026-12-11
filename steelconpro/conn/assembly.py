@@ -21,6 +21,7 @@ from .fem.model3d import Model3D, Part, Bolt, Prism, Weld, unit
 from . import ops as OPS
 from .ops import member_faces, FaceFrame
 from . import polyclip as PCLIP
+from . import validate as VAL
 from .geocheck import part_mask
 from .specs import (GENERIC_OPS, OP_CUT, OP_TAB, OP_DANG, OP_SEAT, OP_EP_FLUSH, OP_EP_EXT, OP_WELD, OP_SPLICE, OP_GUSSET, OP_GUSSET_W,
                     OP_COPE, OP_CONT, TAB_MODES, OP_BASE, GUSSET_OPS, END_LABELS, Operation, Member)
@@ -296,7 +297,7 @@ class _Ctx:
 
 def _n_rows(ctx, hmax, edge=1.5):
     """Numero de pernos de una fila que caben en `hmax`."""
-    s = max(ctx.op.bolt_s, 3 * ctx.db * 0.8)
+    s = max(ctx.op.bolt_s, VAL.min_spacing(ctx.op.bolt_size))
     n = max(1, int(ctx.op.n_bolts))
     fit = max(1, int((hmax - 2 * edge) / s) + 1)
     if n > fit:
@@ -317,7 +318,8 @@ def _support_wall(nd, m, mshape) -> float:
 
 
 def gap_eff(m) -> float:
-    """Separacion del extremo del miembro a la cara del principal para las conexiones de corte: 1/2 in más el desplazamiento sobre el eje del miembro."""
+    """Separacion del extremo del miembro a la cara del principal para las conexiones de corte: HOLGURA FIJA de 1/2 in más el desplazamiento `gap` sobre el eje del miembro.
+    `gap` va de −0.5 in (el miembro toca al principal) hacia arriba (`validate.GAP_MIN`); un valor menor se rechaza en la entrada en vez de ignorarse."""
     return max(0.5 + float(m.gap), 0.0)
 
 
@@ -430,9 +432,9 @@ def _tab_split(op, ctx=None) -> bool:
 def tab_dims(op, m, shp, db, extra=0.0, ret=0.0):
     """Medidas de la placa simple: (filas, separacion, columnas, separacion entre columnas, alto, ancho, a) en in; `a` = distancia de la soldadura a la primera columna.
     `ret` = retroceso del extremo de la viga por llegar esviada a la cara del apoyo."""
-    s = max(op.bolt_s, 3 * db * 0.8)
+    s = max(op.bolt_s, VAL.min_spacing(op.bolt_size))
     n = max(1, int(op.n_bolts))
-    g = max(op.bolt_g, 3 * db * 0.8)
+    g = max(op.bolt_g, VAL.min_spacing(op.bolt_size))
     cols = max(1, int(getattr(op, "n_cols", 1)))
     a = gap_eff(m) + extra + ret + 2.5
     H = op.tab_H if op.tab_H > 0 else (n - 1) * s + 3.0
@@ -1330,7 +1332,7 @@ def _gusset_outline(ctx):
         hm = max(hm, float(shp.d) + 1.0)
         hb = max(hb, hm)
     rows = max(1, int(op.n_bolts))
-    s = max(op.bolt_s, 2.5)
+    s = max(op.bolt_s, VAL.min_spacing(op.bolt_size))
     ov = (rows - 1) * s + 3.0 + 1.0
     push = float(getattr(ctx, "push", 0.0))                      # el miembro inclinado se aleja del principal hasta que su sección no lo toque
     gl = max((2.0 if op.kind == OP_GUSSET else 6.0) + float(m.gap), 0.5) + push        # el desplazamiento del miembro sobre su eje (gap) mueve también sus pernos / su traslape
@@ -1912,7 +1914,7 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
             m, shp = c.m, c.shape
             _, gl, ov, hm = _gusset_outline(c)
             rows = max(1, int(c.op.n_bolts))
-            s = max(c.op.bolt_s, 2.5)
+            s = max(c.op.bolt_s, VAL.min_spacing(c.op.bolt_size))
             gauge = min(max(min(hm * 0.5, 6.0), 2.5), max(float(shp.d) - 2.5, 2.0))        # los pernos dentro del peralte del miembro
             slotted = False
             sgn_c = 1.0 if float(np.dot(c.sx, n)) >= 0 else -1.0                 # el eje lateral del miembro puede mirar al revés que la normal de la cartela

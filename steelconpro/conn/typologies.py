@@ -55,8 +55,24 @@ def schema(kind: str) -> list:
             {"key": "n_members", "label": "Miembros que llegan al principal", "type": "int", "default": 2, "lo": 1, "hi": 2}]
 
 
+def _check_shapes(kind, params):
+    """Los perfiles de la tipología deben existir en el catálogo (antes se aceptaba cualquier texto y el nudo quedaba con un perfil inexistente), y las diagonales / miembros que
+    llevan cartela no pueden ser tubos redondos: el motor no arma la cartela contra Pipe ni HSS circular."""
+    from ..shapes import CATALOG
+    for f in schema(kind):
+        v = (params or {}).get(f["key"])
+        if f["type"] != "shape" or v in (None, ""):
+            continue
+        shp = CATALOG.get(str(v))
+        if shp is None:
+            raise ValueError(f"Perfil «{v}» desconocido en el campo «{f['key']}» de la tipología «{kind}»: no está en el catálogo (use buscar_perfil).")
+        if kind != "smf" and f["key"] != "col_shape" and f["key"] != "main_shape" and shp.is_round:
+            raise ValueError(f"«{v}» es un tubo redondo: las cartelas de la tipología «{kind}» no se arman contra Pipe ni HSS circular; use un HSS rectangular, un perfil W o un ángulo.")
+
+
 def _vals(kind, params):
     out = {f["key"]: f["default"] for f in schema(kind)}
+    _check_shapes(kind, params)
     lim = {f["key"]: (f.get("lo"), f.get("hi")) for f in schema(kind)}
     for k, v in (params or {}).items():
         if k in out and v not in (None, ""):
@@ -76,9 +92,8 @@ def _vals(kind, params):
 
 
 def _steel(label):
-    from ..shapes import CATALOG
-    s = CATALOG.get(label)
-    return HSS_STEEL if (s is not None and s.is_hollow) else I_STEEL
+    from .presets import default_steel
+    return default_steel(label)
 
 
 def _member(name, shape, az, el, pos, L=60.0, gap=0.0) -> Member:
@@ -151,7 +166,7 @@ def build_nodo(kind: str, params: dict | None = None) -> Nodo:
         for k, m in enumerate(nd.members):
             nd.loads.append(Load("Caso 1", m.name, N=-10.0 if k % 2 == 0 else 10.0))
         return nd
-    nd = Nodo(main_name="Viga principal", main_shape=v["main_shape"], main_steel=_steel(v["main_shape"]), main_az=0.0, main_el=float(v["angle"]), main_end=END_LABELS[0], main_len_neg=60.0, main_len_pos=60.0)
+    nd = Nodo(main_name="Viga principal", main_shape=v["main_shape"], main_steel=_steel(v["main_shape"]), main_az=0.0, main_el=0.0, main_end=END_LABELS[0], main_len_neg=60.0, main_len_pos=60.0)
     plan = [(0.0, -v["angle"]), (180.0, v["angle"])]
     for k, (az, el) in enumerate(plan[:int(v["n_members"])]):
         nd.members.append(_member(f"M{k + 1}", v["brace_shape"], az, el, 0.0, L=60.0))

@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import datetime
 import math
+import numpy as np
 import os
 import threading
 import time
@@ -18,7 +19,7 @@ from dataclasses import asdict, fields
 from pathlib import Path
 
 from . import api
-from .conn import ops as OPS, specs as SP
+from .conn import ops as OPS, specs as SP, validate as VAL
 from .conn.specs import Member, Load, Operation
 from .model import load_book, save_book, new_connection
 from .shapes import CATALOG
@@ -275,6 +276,33 @@ def _set_units(p, unidades: str):
         p.u_len, p.u_force, p.u_stress, p.u_moment = "in", "kip", "ksi", "kip·ft"
 
 
+def _check_typology_params(tipologia: str, parametros: dict):
+    """Cada parámetro de la tipología debe existir, ser del tipo del campo y estar dentro de sus límites (antes los valores fuera de rango se cortaban a los límites en silencio y
+    un dato inválido se reemplazaba por el valor por omisión)."""
+    from .conn import typologies as T
+    sch = {f["key"]: f for f in T.schema(tipologia)}
+    probs = []
+    for k, v in (parametros or {}).items():
+        f = sch.get(k)
+        if f is None:
+            probs.append(f"Parámetro «{k}» desconocido para la tipología «{tipologia}»; los campos son {list(sch)}.")
+            continue
+        if f["type"] in ("num", "int"):
+            try:
+                x = float(v)
+                if not math.isfinite(x) or (f["type"] == "int" and x != int(x)):
+                    raise ValueError
+            except (TypeError, ValueError):
+                probs.append(f"«{k}» ({f['label']}) debe ser {'un entero' if f['type'] == 'int' else 'un número'}; se recibió {v!r}.")
+                continue
+            lo, hi = f.get("lo"), f.get("hi")
+            if (lo is not None and x < lo) or (hi is not None and x > hi):
+                probs.append(f"«{k}» ({f['label']}) debe estar entre {lo:g} y {hi:g}; se recibió {v!r}.")
+        elif f["type"] == "choice" and str(v) not in f["items"]:
+            probs.append(f"«{k}» debe ser una de {f['items']}; se recibió {v!r}.")
+    _raise_if(probs, "Parámetros de la tipología rechazados:")
+
+
 def nueva_conexion(s: Session, nombre: str, elemento: str = "", tipologia: str = "", parametros: dict | None = None, principal: dict | None = None,
                    unidades: str = "") -> dict:
     """Agrega una conexión al proyecto abierto (o crea un proyecto si no hay) y la deja activa."""
@@ -282,8 +310,12 @@ def nueva_conexion(s: Session, nombre: str, elemento: str = "", tipologia: str =
         nuevo_proyecto(s, nombre or "Proyecto", unidades=unidades or "Imperial")
         p = s.p
     else:
+        prev = s.p
         p = new_connection()
         p.date = datetime.date.today().isoformat()
+        for k in ("u_len", "u_force", "u_stress", "u_moment", "metric"):     # la conexión nueva hereda las unidades del proyecto (antes quedaba en SI aunque el proyecto fuera Imperial)
+            if hasattr(prev, k):
+                setattr(p, k, getattr(prev, k))
         s.book.append(p)
         s.idx = len(s.book) - 1
     p.name = nombre or p.name
@@ -294,7 +326,11 @@ def nueva_conexion(s: Session, nombre: str, elemento: str = "", tipologia: str =
         ids = [t["id"] for t in api.typologies({"all": True})["types"]]
         if tipologia not in ids:
             raise ChatError(f"Tipología desconocida «{tipologia}»; las disponibles son {ids} (ver tipologias).")
-        api._apply_typology(p, {"typology": tipologia, "params": parametros or {}})
+        _check_typology_params(tipologia, parametros or {})
+        try:
+            api._apply_typology(p, {"typology": tipologia, "params": parametros or {}})
+        except ValueError as e:
+            raise ChatError(str(e))
     if principal:
         definir_principal(s, **principal)
     s.save()
@@ -340,6 +376,63 @@ def _kind(tipo: str) -> str:
     raise ChatError(f"Tipo de operación «{tipo}» " + ("ambiguo: " + "; ".join(hits) if hits else "desconocido") + ". Use operaciones_disponibles().")
 
 
+
+def _raise_if(problems: list, intro: str = ""):
+    if problems:
+        raise ChatError((intro + " " if intro else "") + " ".join(problems))
+
+
+def _elements(s: Session) -> list:
+    return OPS.elements(s.p)["elements"]
+
+
+def _check_op(s: Session, trial: Operation, changed, check_faces: bool = True):
+    """Rechaza una operación con datos fuera de rango o con una cara que no existe (antes se aceptaba y el motor corregía o ignoraba el dato en silencio)."""
+    probs = VAL.op_problems(trial, only=set(changed))
+    if check_faces and ({"parent", "face", "weld_to"} & set(changed) or trial.kind in (SP.OP_PLATE, SP.OP_BOLTS, SP.OP_ANGLE, SP.OP_HOLE)):
+        probs += VAL.face_problems(trial, _elements(s))
+    if trial.kind in SP.GUSSET_OPS and trial.member:
+        m = s.nd.member_named(trial.member)
+        if m is not None and CATALOG.get(m.shape) is not None and CATALOG.get(m.shape).is_round:
+            probs.append(f"«{m.name}» es un tubo redondo ({m.shape}): la cartela no se arma contra Pipe ni HSS circular; use un HSS rectangular, un perfil W o un ángulo.")
+    _raise_if(probs, "Dato rechazado:")
+
+
+def _frame_of_support(nd, m):
+    from .conn import assembly as AS
+    par = nd.parent_name(m)
+    return AS.member_frame(nd.member_named(par)) if par else AS.main_frame(nd)
+
+
+def _offsets_from_perpendicular(nd, m, lateral: float, along: float):
+    """(off, off2) de un miembro a partir de dos desplazamientos ORTOGONALES medidos en el plano de la sección del soporte: `along` = en la dirección en que el miembro se
+    proyecta sobre esa sección (hacia donde apunta) y `lateral` = perpendicular al miembro (positivo = hacia el ancho + de la sección cuando el miembro apunta a su peralte +).
+    Antes `desplazamiento_lateral` se guardaba tal cual como off2 (eje del ancho del soporte) y para un miembro con azimut 90° desplazaba el miembro a lo largo de sí mismo."""
+    from .conn import assembly as AS
+    A, sx, sy = _frame_of_support(nd, m)
+    d = AS.member_dir(m)
+    q = d - A * float(d @ A)
+    if float(np.linalg.norm(q)) < 1e-6:                          # miembro paralelo al soporte: no hay dirección de llegada, se usan los ejes de la sección
+        q = np.asarray(sy, float)
+    q = q / float(np.linalg.norm(q))
+    n = np.cross(q, A)
+    v = n * float(lateral) + q * float(along)
+    return float(v @ sy), float(v @ sx)
+
+
+def _offsets_json(nd, m):
+    """Inversa de `_offsets_from_perpendicular`: (a lo largo, lateral perpendicular) del miembro."""
+    from .conn import assembly as AS
+    A, sx, sy = _frame_of_support(nd, m)
+    d = AS.member_dir(m)
+    q = d - A * float(d @ A)
+    if float(np.linalg.norm(q)) < 1e-6:
+        q = np.asarray(sy, float)
+    q = q / float(np.linalg.norm(q))
+    n = np.cross(q, A)
+    v = np.asarray(sx, float) * float(m.off2) + np.asarray(sy, float) * float(m.off)
+    return float(v @ q), float(v @ n)
+
 # ================================================================================================== modelado
 def _shape_ok(lab: str) -> str:
     s = CATALOG.get(lab) or CATALOG.get(lab.upper().replace(" ", ""))
@@ -379,8 +472,18 @@ def definir_principal(s: Session, perfil: str = "", acero: str = "", nombre: str
         for l in nd.loads:
             if l.member == old:
                 l.member = nombre
+    from .conn.presets import default_steel
+    probe = Member(name=nd.main_name, shape=nd.main_shape, steel=nd.main_steel)
+    for k, v in (("az", azimut), ("el", elevacion), ("roll", giro)):
+        if v is not None:
+            setattr(probe, k, v)
+    _raise_if(VAL.member_problems(probe, only=[k for k, v in (("az", azimut), ("el", elevacion), ("roll", giro)) if v is not None], catalog=False), "Dato rechazado:")
     if perfil:
-        nd.main_shape = _shape_ok(perfil)
+        new_shape = _shape_ok(perfil)
+        old_kind = getattr(CATALOG.get(nd.main_shape), "kind", None)
+        nd.main_shape = new_shape
+        if not acero and getattr(CATALOG.get(new_shape), "kind", None) != old_kind:      # otra familia: el acero por omisión es el de esa familia (Pipe no sigue en A992)
+            nd.main_steel = default_steel(new_shape)
     if acero:
         nd.main_steel = _steel_ok(acero)
     if azimut is not None:
@@ -423,25 +526,38 @@ def _member_kw(s: Session, d: dict, m: Member | None = None) -> dict:
                     raise ChatError(f"load_at = «{v}» no es válido; opciones: {SP.LOAD_AT}.")
                 v = hit[0]
         else:
-            v = float(v)
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                raise ChatError(f"«{k}» debe ser un número; se recibió {v!r}.")
         out[k] = v
     return out
 
 
 def agregar_miembro(s: Session, nombre: str, perfil: str, azimut: float = 0.0, elevacion: float = 0.0, posicion: float = 0.0, acero: str = "",
                     se_une_a: str = "", desplazamiento: float = 0.0, desplazamiento_lateral: float = 0.0, giro: float = 0.0, separacion: float = 0.0) -> dict:
+    """`desplazamiento` va en la dirección en que el miembro llega al soporte (en el plano de su sección) y `desplazamiento_lateral` es PERPENDICULAR al miembro (ver
+    `_offsets_from_perpendicular`).  `separacion` = gap: de −0.5 in (toca al principal) hacia arriba; el motor deja además una holgura fija de 0.5 in."""
     nd = s.nd
     if nombre in s.element_names():
         raise ChatError(f"Ya hay un elemento «{nombre}».")
     from .conn import presets
     m = presets.new_member(nd)
-    kw = _member_kw(s, {"name": nombre, "shape": perfil, "az": azimut, "el": elevacion, "pos": posicion, "off": desplazamiento, "off2": desplazamiento_lateral,
-                        "roll": giro, "gap": separacion, "attach_to": se_une_a, **({"steel": acero} if acero else {})})
+    kw = _member_kw(s, {"name": nombre, "shape": perfil, "az": azimut, "el": elevacion, "pos": posicion, "roll": giro, "gap": separacion, "attach_to": se_une_a,
+                        **({"steel": acero} if acero else {})})
     for k, v in kw.items():
         setattr(m, k, v)
+    if not acero:
+        m.steel = presets.default_steel(m.shape)                       # acero según la familia (Pipe, L y HSS no quedan en A992)
+    try:
+        lat, along = float(desplazamiento_lateral), float(desplazamiento)
+    except (TypeError, ValueError):
+        raise ChatError("«desplazamiento» y «desplazamiento_lateral» deben ser números (in).")
+    m.off, m.off2 = _offsets_from_perpendicular(nd, m, lat, along)
+    _raise_if(VAL.member_problems(m, catalog=False), "Dato rechazado:")
     nd.members.append(m)
     s.save()
-    return {"miembro": _member_json(m), "geometria": _geo_brief(s)}
+    return {"miembro": _member_json(m, nd), "geometria": _geo_brief(s)}
 
 
 def modificar_miembro(s: Session, nombre: str, cambios: dict) -> dict:
@@ -451,20 +567,40 @@ def modificar_miembro(s: Session, nombre: str, cambios: dict) -> dict:
         if nombre == nd.main_name:
             raise ChatError("Para el miembro principal use definir_principal.")
         raise ChatError(f"No hay un miembro «{nombre}».")
+    cambios = dict(cambios or {})
+    lat, along = cambios.pop("desplazamiento_lateral", None), cambios.pop("desplazamiento", None)
     kw = _member_kw(s, cambios, m)
     if "name" in kw and kw["name"] != m.name:
         if kw["name"] in s.element_names():
             raise ChatError(f"Ya hay un elemento «{kw['name']}».")
+    trial = copy.deepcopy(m)
+    for k, v in kw.items():
+        setattr(trial, k, v)
+    from .conn.presets import default_steel
+    if "shape" in kw and "steel" not in kw and getattr(CATALOG.get(kw["shape"]), "kind", None) != getattr(CATALOG.get(m.shape), "kind", None):
+        trial.steel = default_steel(trial.shape)                       # otra familia: acero por omisión de esa familia
+    changed = set(kw) | ({"steel"} if trial.steel != m.steel else set())
+    if lat is not None or along is not None:
+        cur_along, cur_lat = _offsets_json(nd, m)
+        try:
+            lat_v = float(cur_lat if lat is None else lat)
+            along_v = float(cur_along if along is None else along)
+        except (TypeError, ValueError):
+            raise ChatError("«desplazamiento» y «desplazamiento_lateral» deben ser números (in).")
+        trial.off, trial.off2 = _offsets_from_perpendicular(nd, trial, lat_v, along_v)
+        changed |= {"off", "off2"}
+    _raise_if(VAL.member_problems(trial, only=changed, catalog=False), "Dato rechazado:")
+    if "name" in kw and kw["name"] != m.name:
         new_name = kw.pop("name")
         nd.rename_member(m.name, new_name)
         for l in nd.loads:
             if l.member == m.name:
                 l.member = new_name
         m.name = new_name
-    for k, v in kw.items():
-        setattr(m, k, v)
+    for k in changed - {"name"}:
+        setattr(m, k, getattr(trial, k))
     s.save()
-    return {"miembro": _member_json(m), "geometria": _geo_brief(s)}
+    return {"miembro": _member_json(m, nd), "geometria": _geo_brief(s)}
 
 
 def eliminar_miembro(s: Session, nombre: str) -> dict:
@@ -484,10 +620,18 @@ def eliminar_miembro(s: Session, nombre: str) -> dict:
     return {"eliminado": nombre, "operaciones_quitadas": len(quit_)}
 
 
-def _member_json(m: Member) -> dict:
-    return {"nombre": m.name, "perfil": m.shape, "acero": m.steel, "azimut": m.az, "elevacion": m.el, "posicion": m.pos, "desplazamiento": m.off,
-            "desplazamiento_lateral": m.off2, "giro": m.roll, "separacion": m.gap, "se_une_a": m.attach_to or "(principal)",
-            "punto_de_carga": getattr(m, "load_at", SP.LOAD_AT[0])}
+def _member_json(m: Member, nd=None) -> dict:
+    d = {"nombre": m.name, "perfil": m.shape, "acero": m.steel, "azimut": m.az, "elevacion": m.el, "posicion": m.pos, "desplazamiento": m.off,
+         "desplazamiento_lateral": m.off2, "giro": m.roll, "separacion": m.gap, "se_une_a": m.attach_to or "(principal)",
+         "punto_de_carga": getattr(m, "load_at", SP.LOAD_AT[0])}
+    if nd is not None:
+        try:
+            along, lat = _offsets_json(nd, m)
+            d["desplazamiento"], d["desplazamiento_lateral"] = round(along, 6), round(lat, 6)      # medidos como se piden: a lo largo de la llegada y perpendicular al miembro
+            d["desplazamiento_ejes_del_soporte"] = {"off": m.off, "off2": m.off2}
+        except Exception:                                           # noqa: BLE001
+            pass
+    return d
 
 
 def _op_kw(s: Session, kind: str, params: dict) -> dict:
@@ -514,9 +658,19 @@ def _op_kw(s: Session, kind: str, params: dict) -> dict:
         elif isinstance(dflt, bool):
             v = bool(v)
         elif isinstance(dflt, int) and not isinstance(dflt, bool):
-            v = int(v)
+            try:
+                if float(v) != int(float(v)):
+                    raise ValueError
+                v = int(float(v))
+            except (TypeError, ValueError):
+                raise ChatError(f"«{k}» debe ser un número entero; se recibió {v!r}.")
         elif isinstance(dflt, float):
-            v = float(v)
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                raise ChatError(f"«{k}» debe ser un número; se recibió {v!r}.")
+            if not math.isfinite(v):
+                raise ChatError(f"«{k}» debe ser un número finito; se recibió {v!r}.")
         out[k] = v
     return out
 
@@ -533,6 +687,7 @@ def agregar_operacion(s: Session, tipo: str, parametros: dict | None = None) -> 
             raise ChatError(f"«{mem}» llega a otro miembro: las conexiones de catálogo solo se arman contra el principal; use operaciones generales (placa, pernos, soldadura).")
     if k in (SP.OP_COPE, SP.OP_CONT) and not kw.get("member"):
         raise ChatError(f"«{k}» necesita member.")
+    _check_op(s, Operation(kind=k, **{**OPS.defaults(k, kw.get("role", "")), **kw}), kw)       # rangos y caras ANTES de crear la operación (con los valores típicos que le pondrá el motor)
     o = OPS.add_operation(nd, k, **kw)
     s.save()
     i = next(j for j, x in enumerate(nd.operations) if x is o)
@@ -546,6 +701,13 @@ def modificar_operacion(s: Session, indice: int, cambios: dict) -> dict:
         raise ChatError(f"No hay una operación {indice} (hay {len(nd.operations)}; use describir_conexion).")
     o = nd.operations[i]
     kw = _op_kw(s, o.kind, cambios)
+    trial = copy.deepcopy(o)
+    for k, v in kw.items():
+        setattr(trial, k, v)
+    if "bolt_size" in kw:                                        # al cambiar el perno cambia la separación mínima: se revisan también las separaciones guardadas
+        _check_op(s, trial, set(kw) | set(VAL.SPACING))
+    else:
+        _check_op(s, trial, kw)
     for k, v in kw.items():
         setattr(o, k, v)
     s.save()
@@ -645,7 +807,7 @@ def describir_conexion(s: Session) -> dict:
     return {"conexion": {"nombre": p.name, "elemento": p.element, "unidades": f"{p.u_len}, {p.u_force}, {p.u_stress}"},
             "principal": {"nombre": nd.main_name, "perfil": nd.main_shape, "acero": nd.main_steel, "azimut": nd.main_az, "elevacion": nd.main_el,
                           "extremo": nd.main_end or "Continuo (pasa por el nudo)", "largo_dibujado_in": nd.auto_len()},
-            "miembros": [_member_json(m) for m in nd.members],
+            "miembros": [_member_json(m, nd) for m in nd.members],
             "operaciones": [_op_json(i, o) for i, o in enumerate(nd.operations)],
             "cargas": [asdict(l) for l in nd.loads],
             "elementos_y_caras": [{"nombre": e["name"], "caras": e.get("faces", [])} for e in info.get("elements", [])]}

@@ -112,13 +112,15 @@ def build_server(root: str | None = None):
     def agregar_miembro(nombre: str, perfil: str, azimut: float = 0.0, elevacion: float = 0.0, posicion: float = 0.0, acero: str = "", se_une_a: str = "",
                         desplazamiento: float = 0.0, desplazamiento_lateral: float = 0.0, giro: float = 0.0, separacion: float = 0.0) -> dict:
         """Agrega un miembro que llega al nudo: azimut en planta (0 = +x, 90 = +y) y elevación (0 horizontal, ±45 diagonal) de su eje desde el nudo,
-        `posicion` a lo largo del principal (in), desplazamientos del eje (in), giro del perfil (°), separación a la cara del principal (in) y
-        `se_une_a` (otro miembro; vacío = el principal). Devuelve la revisión de geometría."""
+        `posicion` a lo largo del principal (in), `desplazamiento` (in, dentro del plano de la sección del soporte, medido sobre la proyección del miembro),
+        `desplazamiento_lateral` (in, PERPENDICULAR al miembro), giro del perfil (°), separación a la cara del principal (in; mínimo −0.5; el motor deja además
+        0.5 in fijos de holgura, de modo que 0 = 0.5 in y −0.5 = el miembro toca el principal) y `se_une_a` (otro miembro; vacío = el principal). Devuelve la revisión de geometría."""
         return C.agregar_miembro(S, nombre, perfil, azimut, elevacion, posicion, acero, se_une_a, desplazamiento, desplazamiento_lateral, giro, separacion)
 
     @tool
     def modificar_miembro(nombre: str, cambios: dict) -> dict:
-        """Cambia campos de un miembro: name, shape, steel, az, el, pos, off, off2, roll, gap, attach_to (in y grados) y load_at (punto de aplicación
+        """Cambia campos de un miembro: name, shape, steel, az, el, pos, off, off2, roll, gap (≥ −0.5 in), attach_to (in y grados; también acepta
+        `desplazamiento` y `desplazamiento_lateral` con el mismo significado que en agregar_miembro; los valores fuera de rango se rechazan con un mensaje) y load_at (punto de aplicación
         de sus acciones en el análisis de placas: «Automático», «En el extremo del elemento» o «En los pernos»)."""
         return C.modificar_miembro(S, nombre, cambios)
 

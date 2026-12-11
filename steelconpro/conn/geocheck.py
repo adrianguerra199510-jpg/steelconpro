@@ -2,6 +2,7 @@
 """Revisión automática de la geometría de una conexión ya armada (Model3D): busca lo que un modelo «de cualquier geometría» puede traer mal.
 
     choque        dos piezas ocupan el mismo espacio (más allá del empotramiento de dibujo de las placas soldadas)
+    atraviesa     una pieza (cartela, placa) que cruza la pared de un tubo y ocupa su interior sin que la pared tenga ranura
     soldadura     un cordón que no toca a alguna de las dos piezas que une, o de largo nulo
     perno         un perno que no atraviesa alguna pieza de su agarre, que atraviesa una pieza ajena, con el agujero cortando el borde,
                   con distancia al borde o separación menores que las mínimas (AISC J3.3 / J3.4), o con la cabeza o la tuerca dentro de otra pieza
@@ -453,6 +454,141 @@ def _clashes(mdl, parts, boxes, linked, out):
             _issue(out, "error", "choque", f"«{a}» y «{b}» se cruzan: ocupan el mismo espacio en una zona de unos {_fmt(max(size, h))} de largo.", [a, b], Q.mean(axis=0))
 
 
+# ---------------------------------------------------------------------------------------------- atravesar un tubo
+def _tube_void(part):
+    """Función P (n, 3) -> bool de los puntos dentro del VACÍO de un tubo (HSS rectangular o redondo / Pipe), o None si la pieza no es un tubo.
+    La pared del tubo es una unión de prismas con el mismo sistema local; el vacío es el contorno exterior menos el espesor de pared (`part.t`)."""
+    from ..shapes import CATALOG
+    lab = (part.label or "").split(" ")[-1]
+    shp = CATALOG.get(lab)
+    if shp is None or not shp.is_hollow or not part.prisms:
+        return None
+    prs = part.prisms
+    t = float(getattr(part, "t", 0.0) or 0.0)
+    if shp.is_round:
+        circ = [pr for pr in prs if pr.circle is not None and pr.circle[1] > 0]
+        if not circ:
+            return None
+
+        def void_round(P):
+            m = np.zeros(len(P), bool)
+            for pr in circ:
+                u, v, w = _local(pr, P)
+                m |= (np.hypot(u, v) < pr.circle[1] - 1e-6) & (w >= pr.w0) & (w <= pr.w1)
+            return m
+        return void_round
+    rect = [pr for pr in prs if pr.circle is None and len(pr.poly) == 4]
+    if len(rect) < 4 or t <= 0:
+        return None
+    pr0 = rect[0]
+    xs = [q[0] for pr in rect for q in pr.poly]
+    ys = [q[1] for pr in rect for q in pr.poly]
+    u0, u1, v0, v1 = min(xs) + t, max(xs) - t, min(ys) + t, max(ys) - t
+    if u1 <= u0 or v1 <= v0:
+        return None
+    w0, w1 = min(pr.w0 for pr in rect), max(pr.w1 for pr in rect)
+
+    def void_rect(P):
+        u, v, w = _local(pr0, P)
+        return (u > u0 + 1e-6) & (u < u1 - 1e-6) & (v > v0 + 1e-6) & (v < v1 - 1e-6) & (w >= w0) & (w <= w1)
+    return void_rect
+
+
+def _through_tube(mdl, parts, boxes, out):
+    """Una pieza que atraviesa la pared de un tubo (su material está dentro del vacío del tubo Y dentro de su pared) sin que la pared tenga ranura: no hay forma de armarlo.
+    Una cartela dentro de un tubo ranurado deja el vacío ocupado pero no toca la pared, y no se marca."""
+    for b, B in parts.items():
+        void = _tube_void(B)
+        if void is None:
+            continue
+        for a, A in parts.items():
+            if a == b:
+                continue
+            la, ha = boxes[a]
+            lb, hb = boxes[b]
+            if (ha < lb).any() or (hb < la).any():
+                continue
+            h = min(max(_thick(A) / 3.0, 0.04), 0.3)
+            P, _h = _sample_overlap(A, B, boxes[a], boxes[b], h)             # material de A dentro de la pared de B
+            if len(P) < 3:
+                continue
+            Q = _sample_material(A, boxes[a], boxes[b], h)                    # todo el material de A que cae en la caja del tubo
+            inside = Q[void(Q)] if len(Q) else Q
+            if len(inside) < 3:
+                continue
+            ext = float(np.sort(inside.max(axis=0) - inside.min(axis=0))[-1])
+            _issue(out, "error", "atraviesa", f"«{a}» atraviesa la pared del tubo «{b}» (hay {_fmt(max(ext, h))} de «{a}» dentro del tubo y también dentro de su pared): "
+                   f"el tubo necesita una ranura (operación Huecos y ranuras) o «{a}» debe apoyarse en su cara exterior.", [a, b], inside.mean(axis=0))
+
+
+def _bolts_cross_tube(mdl, parts, out):
+    """Un perno cuyo cuerpo cruza un tramo VACÍO del tubo (pasa por las dos paredes y el interior no lo llena ninguna pieza): sin camisa ni refuerzo el tubo se aplasta al
+    apretarlo.  Es un aviso, no un error (hay uniones así bien detalladas: diagonal HSS con cartela en la ranura y pernos pasantes).  Se agrupa por tubo y grupo de pernos."""
+    voids = {n: _tube_void(p) for n, p in parts.items()}
+    voids = {n: v for n, v in voids.items() if v is not None}
+    if not voids:
+        return
+    groups = {}
+    for b in mdl.bolts:
+        a = np.asarray(b.axis, float)
+        p0 = np.asarray(b.p, float)
+        lo, hi = min(b.head_s, b.nut_s), max(b.head_s, b.nut_s)
+        if hi - lo < 0.5:
+            continue
+        P = p0 + np.arange(lo, hi, 0.05)[:, None] * a
+        for n, void in voids.items():
+            empty = void(P)
+            for q in parts.values():                                  # el vacío que llena otra pieza (la cartela dentro de un tubo ranurado) no cuenta
+                if q.name != n and empty.any():
+                    empty &= ~part_mask(q, P)
+            L = float(empty.sum()) * 0.05
+            if L > 0.5:
+                g = groups.setdefault((n, b.tag.rsplit("-", 1)[0]), {"L": 0.0, "tags": [], "parts": set(), "at": p0 + a * (lo + hi) / 2.0})
+                g["L"] = max(g["L"], L)
+                g["tags"].append(b.tag)
+                g["parts"].update(x[0] for x in b.grip)
+    for (n, grp), g in groups.items():
+        _issue(out, "aviso", "perno-tubo", f"{len(g['tags'])} perno(s) del grupo «{grp}» cruzan hasta {_fmt(g['L'])} del interior del tubo «{n}» (pasan por las dos paredes y el interior queda "
+               "vacío): sin camisa o refuerzo el tubo se aplasta al apretarlos; verifique el detalle o use una unión que no atraviese el tubo.", [n] + sorted(g["parts"] - {n}), g["at"])
+
+
+def _sample_material(S, boxS, boxB, h):
+    """Rejilla de puntos dentro del material de S y dentro de la caja `boxB` (sin exigir que estén en otra pieza)."""
+    lo = np.maximum(boxS[0], boxB[0]) - 1e-6
+    hi = np.minimum(boxS[1], boxB[1]) + 1e-6
+    if (hi < lo).any():
+        return np.zeros((0, 3))
+    pts = []
+    for pr in S.prisms:
+        if pr.circle is not None:
+            r = pr.circle[0]
+            pu = pv = (-r, r)
+        elif len(pr.poly) >= 3:
+            pu = (min(q[0] for q in pr.poly), max(q[0] for q in pr.poly))
+            pv = (min(q[1] for q in pr.poly), max(q[1] for q in pr.poly))
+        else:
+            continue
+        hh = h
+        while True:
+            ns = [max(int(math.ceil((b_ - a_) / hh)) + 1, 2) for a_, b_ in ((pu[0], pu[1]), (pv[0], pv[1]), (pr.w0, pr.w1))]
+            if ns[0] * ns[1] * ns[2] <= MAX_PTS:
+                break
+            hh *= 1.3
+        gu, gv, gw = (np.linspace(a_ + 1e-4, b_ - 1e-4, n_) if b_ - a_ > 2e-4 else np.array([(a_ + b_) / 2.0]) for (a_, b_), n_ in zip(((pu[0], pu[1]), (pv[0], pv[1]), (pr.w0, pr.w1)), ns))
+        Ug, Vg, Wg = np.meshgrid(gu, gv, gw, indexing="ij")
+        o, U, V = (np.asarray(x, float) for x in (pr.o, pr.U, pr.V))
+        P = o + Ug.reshape(-1, 1) * U + Vg.reshape(-1, 1) * V + Wg.reshape(-1, 1) * np.cross(U, V)
+        P = P[(P >= lo).all(axis=1) & (P <= hi).all(axis=1)]
+        if len(P):
+            P = P[prism_mask(pr, P)]
+        if len(P):
+            for c in getattr(S, "cuts", None) or []:
+                P = P[~prism_mask(c, P)]
+        if len(P):
+            pts.append(P)
+    return np.vstack(pts) if pts else np.zeros((0, 3))
+
+
 # ---------------------------------------------------------------------------------------------- piezas sueltas
 def _links(mdl, parts):
     linked = set()
@@ -516,6 +652,8 @@ def check(mdl, clashes: bool = True) -> list:
     linked = _links(mdl, parts)
     if clashes:
         _clashes(mdl, parts, boxes, linked, out)
+        _through_tube(mdl, parts, boxes, out)
+    _bolts_cross_tube(mdl, parts, out)
     _loose(mdl, parts, linked, out)
     order = {"error": 0, "aviso": 1}
     out.sort(key=lambda e: (order.get(e["sev"], 2), e["code"]))

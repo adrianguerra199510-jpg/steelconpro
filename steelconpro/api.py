@@ -237,9 +237,20 @@ def nodal(args) -> dict:
 
 
 def _geometry(p) -> dict:
-    from .conn import geocheck as GC
-    mdl = AS.build_model(p)
-    issues = GC.check(mdl)
+    from .conn import geocheck as GC, validate as VAL
+    pre = VAL.check_project(p)                                       # datos de entrada fuera de rango, caras inexistentes, avisos de práctica
+    try:
+        mdl = AS.build_model(p)
+    except Exception as e:                                           # noqa: BLE001  (con datos inválidos el armado puede fallar: se informa junto con ellos)
+        if not any(x["sev"] == "error" for x in pre):
+            raise
+        issues = pre + [{"sev": "error", "code": "entrada", "text": f"No se pudo armar el modelo con estos datos ({type(e).__name__}: {e}).", "parts": [], "at": None}]
+        for x in issues:
+            x["owners"] = []
+        return {"issues": issues, "notes": [], **GC.summary(issues)}
+    issues = pre + GC.check(mdl)
+    order = {"error": 0, "aviso": 1}
+    issues.sort(key=lambda e: (order.get(e["sev"], 2), e["code"]))
     owners = {part.name: getattr(part, "owner", "") for part in mdl.parts}
     for e in issues:
         e["owners"] = sorted({owners.get(n, "") for n in e["parts"]} - {""})

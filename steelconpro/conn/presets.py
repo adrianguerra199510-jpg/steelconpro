@@ -16,13 +16,19 @@ STEEL = "ASTM A992"
 HSS_STEEL = "ASTM A500 Gr.C (HSS rect.)"
 
 
-def _steel(label: str) -> str:
-    """Acero por omision de una seccion (A992 para I; A500 Gr.C para HSS, si el catalogo de materiales lo tiene)."""
+def default_steel(label: str) -> str:
+    """Acero por omisión según la FAMILIA del perfil (si el catálogo de materiales lo tiene): A992 para I y T (W, M, S, HP, WT); A36 para canales y ángulos (AISC Tabla 2-4);
+    A500 Gr.C rectangular para HSS cuadrado/rectangular, A500 Gr.C redondo para HSS circular y A53 Gr.B para Pipe."""
     from .. import materials as M
+    from ..shapes import HSS_RECT, HSS_ROUND, PIPE, CHANNEL, ANGLE
     names = [x.name for x in M.SHAPE_STEELS]
     s = CATALOG.get(label)
-    want = HSS_STEEL if (s is not None and s.is_hollow) else STEEL
+    k = s.kind if s is not None else ""
+    want = {HSS_RECT: HSS_STEEL, HSS_ROUND: "ASTM A500 Gr.C (HSS red.)", PIPE: "ASTM A53 Gr.B (Pipe)", CHANNEL: "ASTM A36", ANGLE: "ASTM A36"}.get(k, STEEL)
     return want if want in names else (STEEL if STEEL in names else names[0])
+
+
+_steel = default_steel                      # nombre anterior (lo usan `blank_nodo` y las tipologías)
 
 
 def blank_nodo() -> Nodo:
