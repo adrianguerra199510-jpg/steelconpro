@@ -1811,6 +1811,29 @@ def _open_plate(c, t):
     return _halfw(shp) + t / 2.0, shp.tw, 0.0, -shp.d / 2.0, shp.d / 2.0
 
 
+def _anchor_clash_notes(mdl, bpd, Ob, Fb, tpb):
+    """Aviso cuando una cartela (o placa) que apoya en la placa base cae sobre la tuerca / arandela de un ancla: no hay espacio para apretarla."""
+    from ..geometry import bolt_positions
+    try:
+        db = float(VAL.bolt_db(bpd.bolts.size))
+    except Exception:                                                         # noqa: BLE001
+        db = 0.75
+    r = 1.0 * db + 0.25                    # radio de la arandela (≈ 2·d) más holgura de llave
+    hz = 1.2 * db + 0.5                    # alto de tuerca y arandela sobre la placa
+    ring = [(math.cos(a), math.sin(a)) for a in np.linspace(0.0, 2.0 * math.pi, 16, endpoint=False)]
+    for q in mdl.parts:
+        if q.kind not in ("gusset", "plate", "stiffener"):
+            continue
+        hits = []
+        for k, (x, y) in enumerate(bolt_positions(bpd)):
+            P = [Ob + Fb @ np.array([x + rr * cx, y + rr * cy, tpb + z]) for rr in (0.0, r * 0.5, r) for (cx, cy) in ring for z in (0.1, hz * 0.5, hz)]
+            if bool(np.any(part_mask(q, np.asarray(P, float)))):
+                hits.append(k + 1)
+        if hits:
+            mdl.notes.append(f"{q.name} cae sobre la tuerca {'de las anclas' if len(hits) > 1 else 'del ancla'} {', '.join(map(str, hits))} de la placa base: no queda espacio "
+                             f"para apretarla. Mueva la cartela (altura de la diagonal), las anclas o use otro arreglo de anclas.")
+
+
 def _split_pinched(poly, tol=1e-6):
     """Separa un contorno que pasa dos veces por el mismo vértice (dos trozos unidos por un punto, p. ej. un resto dentro del hueco entre las alas del
     soporte) en contornos independientes; se descartan los de área casi nula."""
@@ -1875,6 +1898,9 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
                     if hgt(pfl) < 4.0:
                         for d_in in (0.1,):
                             q = pfl - fnrm * (hgt(pfl) + 0.05) - hor * d_in - g["P0"]
+                            pts2.append((float(np.dot(q, e1)), float(np.dot(q, e2))))
+                        if hgt(pfl) > 0.0:                         # tramo apoyado sobre la placa (se suelda a ella), al menos 2 in desde la cara
+                            q = pfl - fnrm * (hgt(pfl) + 0.05) + hor * max(hgt(pfl), 2.0) - g["P0"]
                             pts2.append((float(np.dot(q, e1)), float(np.dot(q, e2))))
         hull = _hull(pts2)
         for c in g["items"]:                                   # la cartela no entra en el apoyo más que EMBED detrás de su cara (en un perfil I no se cuela en el hueco entre alas)
@@ -2508,6 +2534,7 @@ def build_nodo(nd, name="Nudo", hardware=None, prj=None, fem=None) -> Model3D:
         for nm_ in sorted({a for a, _o in out}):
             mx = max(o for a, o in out if a == nm_)
             mdl.notes.append(f"{nm_} sobresale {mx:.1f} in del borde de la placa base: agrande la placa o reduzca la cartela.")
+        _anchor_clash_notes(mdl, bpd, Ob, Fb, tpb)
     for nm_, (s_, e_, d_) in free_ends.items():
         reg[nm_]["ends"] = (s_, e_, d_)
         _d, _sx, _sy = frames[nm_]

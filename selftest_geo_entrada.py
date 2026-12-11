@@ -289,6 +289,18 @@ for h in (0.0, 20.0):
     tubo = next(p_ for p_ in mdl.parts if p_.name == "D1")
     check(len(tubo.prisms) == 4, f"h={h}: las paredes ranuradas del tubo son una sola pieza con muesca (sin juntas en el visor): {len(tubo.prisms)} prismas")
 
+# ============================================================================================== plato base: soldadura a la placa y aviso de anclas
+print("Plato base  soldadura a la placa / tuerca de ancla")
+s = nueva("base", {"h": 0.0, "n_braces": 1})
+mdl = AS.build_model(s.p)
+pb = [w for w in mdl.welds if w.A.startswith("Cartela") and w.B == "Placa base"]
+check(pb and float(np.linalg.norm(np.subtract(pb[0].p1, pb[0].p0))) >= 2.0, f"h=0: la cartela se suelda a la placa base (≥ 2 in): {[(w.p0, w.p1) for w in pb]}")
+g = C.revisar_geometria(s)
+check(any(h_["severidad"] == "aviso" and "tuerca" in h_["texto"] for h_ in g["hallazgos"]), "h=0: el revisor avisa que la cartela cae sobre la tuerca de un ancla")
+s = nueva("base", {"h": 20.0, "n_braces": 1})
+g = C.revisar_geometria(s)
+check(not any("tuerca" in h_["texto"] for h_ in g["hallazgos"]), "h=20: sin aviso de tuerca (la cartela queda lejos de las anclas)")
+
 if FAIL:
     print(f"\nFALLAS ({len(FAIL)}):")
     for f in FAIL:

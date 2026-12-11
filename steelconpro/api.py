@@ -249,6 +249,9 @@ def _geometry(p) -> dict:
             x["owners"] = []
         return {"issues": issues, "notes": [], **GC.summary(issues)}
     issues = pre + GC.check(mdl)
+    for n in mdl.notes:                                              # cartela sobre la tuerca de un ancla: aviso del revisor
+        if "tuerca" in n and "placa base" in n:
+            issues.append({"sev": "aviso", "code": "ancla", "text": n, "parts": [n.split(" cae ")[0]], "at": None})
     order = {"error": 0, "aviso": 1}
     issues.sort(key=lambda e: (order.get(e["sev"], 2), e["code"]))
     owners = {part.name: getattr(part, "owner", "") for part in mdl.parts}
