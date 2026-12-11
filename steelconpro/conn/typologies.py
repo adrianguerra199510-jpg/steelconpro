@@ -32,7 +32,7 @@ def schema(kind: str) -> list:
     if kind == "base":
         return [{"key": "col_shape", "label": "Perfil de la columna", "type": "shape", "default": "W14X90"}, brace, ang,
                 {"key": "n_braces", "label": "Número de diagonales", "type": "int", "default": 2, "lo": 0, "hi": 4},
-                {"key": "h", "label": "Altura donde llegan las diagonales sobre la placa base", "type": "num", "default": 20.0, "unit": "L", "lo": 8, "hi": 120}]
+                {"key": "h", "label": "Altura donde llegan las diagonales sobre la placa base", "type": "num", "default": 20.0, "unit": "L", "lo": 0, "hi": 120}]
     if kind == "col":
         return [{"key": "col_shape", "label": "Perfil de la columna", "type": "shape", "default": "W14X90"}, brace, ang,
                 {"key": "top", "label": "Nudo superior (la columna termina en el nudo)", "type": "bool", "default": False},

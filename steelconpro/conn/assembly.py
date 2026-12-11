@@ -1317,6 +1317,17 @@ def _hull(pts):
     return lo[:-1] + up[:-1]
 
 
+def _gusset_base_s(ctx, v):
+    """`s` de la esquina de la base de la cartela en el borde `v` (en sy): sobre la cara plana del apoyo (empotrada EMBED) si se conoce, si no −EMBED."""
+    try:
+        fs = 0.0
+        if ctx.sn is not None and abs(float(np.dot(unit(ctx.sx), ctx.sn))) < 0.02:      # solo si la cartela es perpendicular a la cara (sin esviaje en su plano)
+            fs = float(ctx.face_s(0.0, v))
+    except Exception:                                                         # noqa: BLE001
+        fs = 0.0
+    return fs - EMBED if -60.0 < fs < 0.0 else -EMBED
+
+
 def _gusset_outline(ctx):
     """Puntos (3D, en el plano de la cartela) del contorno de la cartela de un miembro: base sobre el principal y punta bajo el miembro.
     Las medidas (largo, ancho de la base, ancho de la punta y corte de esquinas) se pueden fijar en la operación; 0 = automático."""
@@ -1341,7 +1352,9 @@ def _gusset_outline(ctx):
         tip = max(op.gus_L, gl + 1.0)                            # largo de la cartela desde el apoyo; el miembro queda donde estaba
     cut = min(max(op.gus_cut, 0.0), hm / 2.0, max(tip, 0.1))
     yc = _open_plate(ctx, 0.0)[2] if not shp.is_hollow else 0.0       # la punta se centra en la pared del ángulo / canal que lleva los pernos
-    pts = [ctx.at(-EMBED, 0.0, -hb / 2.0), ctx.at(-EMBED, 0.0, hb / 2.0)]
+    # base: los bordes paralelos al miembro llegan hasta la cara del apoyo (con un miembro inclinado la base sigue la cara, sin picos que sobresalgan
+    # por debajo del miembro ni escalones por encima)
+    pts = [ctx.at(_gusset_base_s(ctx, -hb / 2.0), 0.0, -hb / 2.0), ctx.at(_gusset_base_s(ctx, hb / 2.0), 0.0, hb / 2.0)]
     if cut > 1e-6:
         pts += [ctx.at(tip - cut, 0.0, yc + hm / 2.0), ctx.at(tip, 0.0, yc + hm / 2.0 - cut), ctx.at(tip, 0.0, yc - hm / 2.0 + cut), ctx.at(tip - cut, 0.0, yc - hm / 2.0)]
     else:
@@ -1422,6 +1435,25 @@ def _slot_tube(part, c, u0, width, w_tip_s):
             new.append(pr)
             continue
         import copy as _cp
+        if not pr.holes and not pr.holes_extra and not pr.cut_cyls:
+            # una sola pieza con muesca (contorno en el plano de la pared, extruido en su espesor): sin juntas entre trozos que se vean en el visor
+            q = _cp.copy(pr)
+            Wv = np.cross(np.asarray(pr.U, float), np.asarray(pr.V, float))
+            q.V = tuple(map(float, Wv))                                  # U × W_viejo = −V_viejo: el espesor queda en −v
+            w0_, w1_ = float(pr.w0), float(pr.w1)
+            if sgn > 0:                                                  # la muesca va en el extremo w0 (lado de llegada)
+                poly = [(x0, w0_), (a, w0_), (a, hi), (b, hi), (b, w0_), (x1, w0_), (x1, w1_), (x0, w1_)]
+            else:
+                poly = [(x0, w0_), (x1, w0_), (x1, w1_), (b, w1_), (b, lo), (a, lo), (a, w1_), (x0, w1_)]
+            if (sgn > 0 and hi >= w1_ - 1e-6) or (sgn < 0 and lo <= w0_ + 1e-6):
+                poly = None                                              # la ranura ocupa toda la pared: se usan las dos tiras
+            if poly is not None:
+                q.poly = PCLIP.ccw(poly)
+                q.w0, q.w1 = -y1, -y0
+                q.holes, q.holes_extra, q.cut_planes = [], [], list(pr.cut_planes)
+                new.append(q)
+                done = True
+                continue
         rest = _cp.copy(pr)
         if sgn > 0:
             rest.w0 = hi
@@ -1607,6 +1639,19 @@ def _contact_on_outline(contact, outlines, step=0.25, tol=2e-3):
                 run = t0
             if (not on or i == n - 1) and run is not None:
                 te = t1 if on else t0
+                pt_on = lambda tt: any(_dist_poly((a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt), o_) < tol for o_ in outlines)     # noqa: E731
+                lo_, hi_ = run, min(run + 1.0 / n, te)               # bordes afinados por bisección (el paso de 0.25 in dejaba el cordón pasado del contorno)
+                if not pt_on(run):
+                    for _ in range(20):
+                        mm = (lo_ + hi_) / 2.0
+                        lo_, hi_ = (lo_, mm) if pt_on(mm) else (mm, hi_)
+                    run = hi_
+                lo_, hi_ = max(te - 1.0 / n, run), te
+                if not pt_on(te):
+                    for _ in range(20):
+                        mm = (lo_ + hi_) / 2.0
+                        lo_, hi_ = (mm, hi_) if pt_on(mm) else (lo_, mm)
+                    te = lo_
                 out.append(((a[0] + (b[0] - a[0]) * run, a[1] + (b[1] - a[1]) * run), (a[0] + (b[0] - a[0]) * te, a[1] + (b[1] - a[1]) * te), tag))
                 run = None
     return out
@@ -1701,7 +1746,7 @@ def _weld_member_to_gusset(c, gi, mdl, g, lat, t, n, e1, e2, hull, pi=0):
                                       tuple(map(float, c.sx * sg)), tuple(map(float, c.sy * sy_sign)), wsz, 70.0, f"G{gi + 1}{c.m.name}"))
         tp_ = next((q for q in mdl.parts if q.name == c.partname), None)
         if tp_ is not None:
-            _slot_tube(tp_, c, u0, t + 0.12, tip + 0.5)
+            _slot_tube(tp_, c, u0, t + 0.12, tip)
     else:
         mdl.notes.append(f"{c.m.name}: la soldadura de la cartela a un miembro de esa sección no se dibuja.")
 
@@ -1766,6 +1811,18 @@ def _open_plate(c, t):
     return _halfw(shp) + t / 2.0, shp.tw, 0.0, -shp.d / 2.0, shp.d / 2.0
 
 
+def _split_pinched(poly, tol=1e-6):
+    """Separa un contorno que pasa dos veces por el mismo vértice (dos trozos unidos por un punto, p. ej. un resto dentro del hueco entre las alas del
+    soporte) en contornos independientes; se descartan los de área casi nula."""
+    P = [tuple(map(float, q)) for q in poly]
+    for i in range(len(P)):
+        for j in range(i + 1, len(P)):
+            if abs(P[i][0] - P[j][0]) < tol and abs(P[i][1] - P[j][1]) < tol:
+                a, b = P[i:j], P[j:] + P[:i]
+                return [q for q in _split_pinched(a, tol) + _split_pinched(b, tol)]
+    return [PCLIP.ccw(P)] if len(P) >= 3 and abs(PCLIP.area(P)) > 1e-3 else []
+
+
 def _build_gussets(ctxs, nd, mdl, floors=()):
     for gi, g in enumerate(_gusset_members(ctxs, nd, mdl)):
         n = g["n"]
@@ -1786,8 +1843,15 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
         pts2 = []
         for c in g["items"]:
             outline, *_ = _gusset_outline(c)
-            for p in outline:
-                q = np.asarray(p) - g["P0"]
+            for k_, p in enumerate(outline):
+                p = np.asarray(p, float)
+                if k_ < 2:                                         # esquina de la base bajo la placa base: se sube por el borde (paralelo al miembro) hasta la placa
+                    for (_fn, fpt, fnrm) in floors:
+                        fnrm = np.asarray(fnrm, float)
+                        hq, dn = float(np.dot(p - np.asarray(fpt, float), fnrm)), float(np.dot(c.dir, fnrm))
+                        if hq < 0.0 and dn > 1e-3 and abs(float(np.dot(fnrm, n))) < 0.2:
+                            p = p - c.dir * (float(np.dot(p - c.Q, c.dir)) + EMBED)     # llega a la placa antes que a la cara: esquina de siempre (cartela de esquina)
+                q = p - g["P0"]
                 pts2.append((float(np.dot(q, e1)), float(np.dot(q, e2))))
         for (_fn, fpt, fnrm) in floors:                      # la cartela baja hasta la placa base: sus esquinas de la base se prolongan hasta su cara superior (cartela de esquina)
             fnrm = np.asarray(fnrm, float)
@@ -1799,10 +1863,31 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
                     if float(np.linalg.norm(hor)) < 1e-6:
                         continue
                     hor = unit(hor)
-                    for d_in in (0.0, EMBED):                  # punto de la cara del soporte bajo el apoyo del miembro (y empotrado un poco), sobre la placa base
-                        q = c.Q - fnrm * (h + 0.05) - hor * d_in - g["P0"]
+                    for d_in in (0.1,):                        # bajo el apoyo del miembro, apenas dentro del soporte y de la placa (para que se suelde a los dos; sin
+                        q = c.Q - fnrm * (h + 0.05) - hor * d_in - g["P0"]       # entrar más: un perfil I tiene hueco entre alas)
                         pts2.append((float(np.dot(q, e1)), float(np.dot(q, e2))))
+                    # si el borde inferior (paralelo al miembro) llega a la cara del soporte cerca de la placa, la cartela baja hasta ella por la cara (sin
+                    # dejar una ranura entre la cartela y la placa)
+                    ol = _gusset_outline(c)[0]
+                    hgt = lambda q_: float(np.dot(np.asarray(q_) - np.asarray(fpt, float), fnrm))
+                    bl = min(ol[:2], key=hgt)
+                    pfl = np.asarray(bl) + c.dir * EMBED                         # donde el borde inferior toca la cara
+                    if hgt(pfl) < 4.0:
+                        for d_in in (0.1,):
+                            q = pfl - fnrm * (hgt(pfl) + 0.05) - hor * d_in - g["P0"]
+                            pts2.append((float(np.dot(q, e1)), float(np.dot(q, e2))))
         hull = _hull(pts2)
+        for c in g["items"]:                                   # la cartela no entra en el apoyo más que EMBED detrás de su cara (en un perfil I no se cuela en el hueco entre alas)
+            same = all(c2.sn is not None and float(np.dot(c2.sn, c.sn)) > 0.999 for c2 in g["items"])     # todos llegan a la misma cara
+            if same and len(hull) >= 3 and c.sn is not None and abs(float(np.dot(unit(c.sx), c.sn))) < 0.02 and c.saddle is None:
+                n2 = np.array([float(np.dot(c.sn, e1)), float(np.dot(c.sn, e2))])
+                if float(np.linalg.norm(n2)) > 0.5:
+                    n2 = n2 / float(np.linalg.norm(n2))
+                    fq = c.Q + c.dir * float(c.face_s(0.0, 0.0)) - g["P0"]
+                    a2 = np.array([float(np.dot(fq, e1)), float(np.dot(fq, e2))]) - n2 * EMBED
+                    clipped = PCLIP._clip_halfplane([tuple(q) for q in hull], tuple(a2), (a2[0] + n2[1], a2[1] - n2[0]), True)
+                    if len(clipped) >= 3 and abs(PCLIP.area(clipped)) > 1e-3:
+                        hull = [tuple(map(float, q)) for q in PCLIP.ccw(clipped)]
         if len(hull) < 3:
             continue
         o = g["P0"] + n * (lat - t / 2.0)
@@ -1810,12 +1895,27 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
         # cartela) y el borde de contacto se suelda al sólido
         pieces, contact = [(hull, [])], []
         sups = _gusset_supports(nd, mdl, {c.partname for c in g["items"]}, g["P0"], n, e1, e2, lat, t, floors)
+        for (_fn, fpt, fnrm) in floors:                      # el extremo del soporte que apoya en la placa base: su recorte se prolonga 1 in bajo la placa (no queda un
+            fnrm = np.asarray(fnrm, float)                     # borde común, degenerado, entre el recorte de la placa y el del soporte)
+            if abs(float(np.dot(fnrm, n))) > 0.2:
+                continue
+            f2 = np.array([float(np.dot(fnrm, e1)), float(np.dot(fnrm, e2))])
+            f2 = f2 / max(float(np.linalg.norm(f2)), 1e-12)
+            fp = np.asarray(fpt, float) - g["P0"]
+            h0 = float(np.dot(np.array([float(np.dot(fp, e1)), float(np.dot(fp, e2))]), f2))
+            for sp in sups:
+                if sp["name"] == _fn or not sp.get("cut"):
+                    continue
+                cutp = [tuple(map(float, q)) for q in sp["cut"]]
+                low = [q for q in cutp if abs(float(np.dot(q, f2)) - h0) < 1e-3]
+                if len(low) >= 2:
+                    sp["cut"] = PCLIP.ccw(_hull(cutp + [(q[0] - f2[0], q[1] - f2[1]) for q in low]))
         for si, sp in enumerate(sups):
             nxt = []
             for (outer, holes) in pieces:
                 try:
                     res = PCLIP.subtract(outer, sp["cut"])
-                except Exception:                                    # polígonos degenerados: se deja la pieza como está
+                except Exception as _ex:                             # polígonos degenerados: se deja la pieza como está
                     res = [(outer, holes, [])]
                 for (o2, h2, ct) in res:
                     nxt.append((o2, list(holes) + list(h2)))
@@ -1830,6 +1930,7 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
             clean.append((PCLIP.ccw(oc), hc))
         if clean:
             pieces = clean
+        pieces = [(lp, hs) for (o_, hs) in pieces for lp in _split_pinched(o_)]      # contornos que se tocan en un vértice: trozos separados
         # trozos sueltos que quedan del otro lado del soporte (la base de la cartela atraviesa el ala): no son cartela; se conservan solo los que alcanzan la punta
         tips = []
         for c in g["items"]:
@@ -1931,7 +2032,7 @@ def _build_gussets(ctxs, nd, mdl, floors=()):
                 tipg = _gusset_outline(c)[1] + (ov if c.op.kind == OP_GUSSET else 0.0)
                 if c.op.gus_L > 0:
                     tipg = c.op.gus_L
-                if tp_ is not None and shp.kind == HSS_RECT and _slot_tube(tp_, c, u0, t + 0.12, tipg + 0.5):
+                if tp_ is not None and shp.kind == HSS_RECT and _slot_tube(tp_, c, u0, t + 0.12, tipg):
                     slotted = True
                     grip = [(c.partname, 0.0, shp.tw), (f"Cartela {gi + 1}", shp.bf / 2.0 - u0 - t / 2.0, shp.bf / 2.0 - u0 + t / 2.0), (c.partname, shp.bf - shp.tw, shp.bf)]
                 else:

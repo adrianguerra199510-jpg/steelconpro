@@ -266,6 +266,29 @@ check(s.p.u_len == "mm", f"proyecto SI: la segunda conexión hereda SI ({s.p.u_l
 C.nueva_conexion(s, "Tercera", unidades="Imperial")
 check(s.p.u_len == "in", "unidades explícitas se respetan")
 
+# ============================================================================================== plato base: altura 0, cartela y ranura (revisión del 11 de dic)
+print("Plato base  altura 0 / forma de la cartela / ranura")
+for h in (0.0, 20.0):
+    s = nueva("base", {"h": h, "n_braces": 1})
+    check(abs(s.nd.members[0].pos - h) < 1e-9, f"h={h}: la diagonal llega a la altura pedida desde la placa base (pos {s.nd.members[0].pos}); antes 0 se subía a 8 en silencio")
+    mdl = AS.build_model(s.p)
+    check(GC.summary(GC.check(mdl))["errors"] == 0, f"h={h}: sin errores de geometría")
+    gus = next(p_ for p_ in mdl.parts if p_.kind == "gusset")
+    pts = np.array([pr.to_global(u, v, w) for pr in gus.prisms for (u, v) in pr.poly for w in (pr.w0, pr.w1)])
+    m = s.nd.members[0]
+    d = AS.member_dir(m)
+    sy = np.cross(d, [0.0, 1.0, 0.0]); sy = sy / np.linalg.norm(sy)
+    wp = np.array([0.0, 0.0, h])                                                 # punto de trabajo: eje de la columna sobre la placa
+    off = [float(np.dot(q - wp, sy)) for q in pts if q[2] > 0.05 and q[0] > 7.05]
+    hw = max(abs(x) for x in off)
+    check(hw < 4.0, f"h={h}: la cartela no sobresale por debajo/encima de la diagonal (máx. {hw:.2f} in del eje; ancho 7 in)")
+    wl = sum(float(np.linalg.norm(np.subtract(w.p1, w.p0))) for w in mdl.welds if w.A == gus.name and w.B == s.nd.main_name) / 2.0
+    check(wl > 9.0, f"h={h}: la cartela se suelda a la cara de la columna en toda su base ({wl:.2f} in)")
+    if h == 0.0:
+        check(pts[:, 2].min() > -1e-3 and pts[:, 2].min() < 0.15, f"h=0: la cartela baja hasta la placa base sin hundirse (z mín {pts[:, 2].min():.3f})")
+    tubo = next(p_ for p_ in mdl.parts if p_.name == "D1")
+    check(len(tubo.prisms) == 4, f"h={h}: las paredes ranuradas del tubo son una sola pieza con muesca (sin juntas en el visor): {len(tubo.prisms)} prismas")
+
 if FAIL:
     print(f"\nFALLAS ({len(FAIL)}):")
     for f in FAIL:

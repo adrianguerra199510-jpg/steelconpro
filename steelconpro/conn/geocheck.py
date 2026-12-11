@@ -478,15 +478,15 @@ def _tube_void(part):
             return m
         return void_round
     rect = [pr for pr in prs if pr.circle is None and len(pr.poly) == 4]
-    if len(rect) < 4 or t <= 0:
+    if not rect or t <= 0 or any(pr.circle is not None for pr in prs):
         return None
-    pr0 = rect[0]
-    xs = [q[0] for pr in rect for q in pr.poly]
-    ys = [q[1] for pr in rect for q in pr.poly]
-    u0, u1, v0, v1 = min(xs) + t, max(xs) - t, min(ys) + t, max(ys) - t
+    pr0 = rect[0]                                    # paredes en el sistema de una pared recta (las ranuradas pueden ser una pieza con muesca en otro sistema)
+    C = np.vstack([pr.corners() for pr in prs])
+    cu, cv, cw = _local(pr0, C)
+    u0, u1, v0, v1 = float(cu.min()) + t, float(cu.max()) - t, float(cv.min()) + t, float(cv.max()) - t
     if u1 <= u0 or v1 <= v0:
         return None
-    w0, w1 = min(pr.w0 for pr in rect), max(pr.w1 for pr in rect)
+    w0, w1 = float(cw.min()), float(cw.max())
 
     def void_rect(P):
         u, v, w = _local(pr0, P)
