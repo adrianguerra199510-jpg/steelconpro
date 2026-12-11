@@ -1,528 +1,163 @@
-<p align="center"><img src="placabase/data/logo.png" width="420" alt="SteelConPro"></p>
+<p align="center"><img src="steelconpro/data/logo.png" width="420" alt="SteelConPro"></p>
 
-# SteelConPro 3.2.11
+# SteelConPro 1.1
 
-> **SteelConPro** es el proyecto actual (diseño de conexiones de acero). Parte del código base de PlacaBasePro 3.2.11 (placas base), que sigue siendo su primer módulo. Las secciones "Novedades de la 3.2.x" de abajo son el historial de esa base.
+Diseño y verificación de **conexiones de acero** con **un solo tipo de conexión**, que se arma por operaciones. Es una **aplicación de escritorio Electron** (interfaz web local) que usa
+el motor de cálculo en Python como servicio local; el visor 3D es three.js.
 
-Diseño y verificación de placas base para perfiles **W, HSS cuadrado/rectangular,
-HSS circular y Pipe**, con dibujo paramétrico, anclajes ACI 318-19, llave de corte,
-rigidizadores, soldadura y análisis de elementos finitos.
-
-Normas: **AISC 360-22**, **AISC Design Guide 1 (2ª Ed.)**, **ACI 318-19 Cap. 17**.
-
-**Unidades configurables**: longitud en in / ft / mm / cm / m, fuerza en kip / lbf /
-kN / N / tonf / kgf, momento y esfuerzo por separado. Se aplican a las entradas, a la
-tabla de resultados y a los reportes. El cálculo interno siempre corre en in-kip-ksi,
-que son las unidades nativas de AISC v14 y de los pernos en pulgadas.
-
-Los proyectos nuevos arrancan en **mm, kN, MPa, kN·m** (se cambia en la pestaña Proyecto; los archivos guardados conservan sus unidades).
-
-## Novedades de la 3.2.11
-
-- **Columna descentrada**: en la pestaña Perfil, "Desplazamiento de la columna en X / Y" (cx, cy, respecto al centro de la placa). Pernos, placa y concreto no se mueven; se desplazan el perfil, la soldadura, los rigidizadores, el dibujo (con cotas cx / cy), el visor 3D y el modelo de elementos finitos.
-- Las cargas se ingresan en el eje de la columna. El calculo cerrado las traslada al centro de la placa (Mux' = Mux − Pu·cy, Muy' = Muy + Pu·cx; la torsion Tz' = cx·Vuy − cy·Vux es solo informativa); el FEM 3D las aplica en el eje real de la columna, y la soldadura y el perfil se verifican con las cargas de la columna.
-- Los voladizos m y n de la placa se toman del lado mas largo ((N + 2|cy| − 0.95d)/2) y el brazo de traccion se mide desde la cara real de la columna.
-
-## Novedades de la 3.2.10
-
-- Estudio de malla de la soldadura (PB-01, malla global 61 / 152 / 300 mm, elemento sobre el cordon 14 / 28 mm): el D/C del ala -Y varia 0.74-0.78 con el tamano del elemento del cordon (el pico es local y baja ~5 % al afinar) y casi no depende de la malla global mientras el cordon conserve ~28 mm (que es lo que hace el modo automatico). Con malla de 300 mm el calculo tarda ~19 s.
-- Nuevo campo "Malla sobre la soldadura" (Elementos finitos): fija el tamano del elemento junto al cordon (0 = automatico).
-
-## Novedades de la 3.2.9
-
-- **Malla automatica 1.33 veces mas gruesa con acero plastico** (la opcion por defecto). Estudio con PB-01 (elementos de 61, 81, 102 y 127 mm; la
-  malla del cordon se mantiene en ~28 mm): traccion en pernos, presion de contacto, desplazamiento y D/C de la soldadura cambian menos de 2 %;
-  el tiempo total baja de 99 s a 56 s (43 % menos). El von Mises promediado de la placa baja 8 % (con plasticidad es informativo; sin ella se
-  conserva la malla de antes). "Fina" y el tamaño manual no cambian.
-
-## Novedades de la 3.2.8
-
-- **Analisis mas rapido.** El primer incremento de CalculiX era de 0.5 de la carga; con acero plastico y cordones no lineales ese intento diverge,
-  CalculiX lo descarta y reinicia con 0.125 (8 incrementos y ~55 iteraciones). Ahora el incremento inicial es 0.25: 4 incrementos y ~31
-  iteraciones. En PB-01 la resolucion pasa de 157 s a 83 s (47 % menos) con los mismos resultados (desplazamiento y von Mises iguales hasta el
-  0.004 %).
-
-## Novedades de la 3.2.7
-
-- Se retiraron del programa, la documentacion y los ejemplos las referencias a otros programas comerciales. El ejemplo de comparacion se
-  llama ahora `COMP-1_W14X90_traccion.pbase`. Los proyectos guardados con el nombre anterior del criterio del cordon se abren sin problema.
-
-## Novedades de la 3.2.6
-
-- Barras U/Omega: **ld / ldh bajo la punta del anclaje.** La seccion critica es el extremo inferior del anclaje (z = hef) y la longitud
-  desarrollada se mide de ahi hacia abajo hasta el final de la pata (como en el esquema); sobre ese nivel se exige ldh. La pata automatica es la
-  que cumple ambas longitudes. Las cotas y las revisiones usan esa misma referencia.
-
-## Novedades de la 3.2.5
-
-- Las **barras U/Omega** se colocan **fuera del grupo de anclajes**, a 5 cm de la fila extrema (mitad a cada lado): ya no atraviesan los pernos.
-  Se dibujan como barras redondas rojas.
-- Nueva cota **"U a punta del anclaje"**: de la parte superior de la barra (tramo horizontal) al extremo inferior del anclaje (vistas Frontal e Iso).
-- Columna inclinada: las cargas se rotulan en ejes de la columna (Pu', Vux', Vuy', Mux', Muy'); Pu indica que va a lo largo de la columna.
-
-## Novedades de la 3.2.4
-
-- Columna inclinada: las flechas del visor 3D muestran las cargas **como se ingresan** (en ejes de la columna: Pu a lo largo de ella, Vux/Vuy
-  perpendiculares). Antes dibujaban los valores ya proyectados a la placa sobre los ejes de la columna (p. ej. Pu 1258 y un Vuy 1258 que no existian).
-  El diseño sigue usando las cargas proyectadas a los ejes de la placa (se ven en Perfil > "En ejes de la placa").
-
-## Novedades de la 3.2.3
-
-- En la vista de **Planta** la columna y los rigidizadores se ven con un relleno tenue de su color y un contorno nitido (antes eran un gris casi
-  invisible): se lee la huella del perfil sobre la placa.
-
-## Novedades de la 3.2.2: soldadura calibrada contra un calculo de referencia
-
-Con el ejemplo PB-01_W14X90 (P = 400 kip, Mux = 1800 kip·in, Vux = 30 kip) el ala −Y exterior da **Ut = 0.778** (programa de referencia 0.777;
-calculo independiente con un elemento de cordon como el del paper, 0.779). Cambios respecto de la 3.2.1:
-- Rigidez del cordon de filete **0.272·E** por unidad de longitud en las tres direcciones (rigidez a cortante del throat, 0.707·G); antes la
-  normal era 0.707·E. El paper no publica la rigidez del elemento; este valor reproduce el calculo de referencia y debe tratarse como parametro declarado (la
-  utilizacion del ala comprimida depende mucho de el).
-- El conector normal del cordon **transmite tambien compresion** (en paralelo con el contacto, que es unas 13 veces mas rigido) y su modulo
-  cuenta en la resultante y en el factor direccional kds, como en la Ec. 23 del paper.
-- El pico se lee por elemento (sin ventana de promedio) y la media de cada linea sigue informandose.
-
-## Novedades de la 3.2.1
-
-- **Refuerzo del arrancamiento con dos opciones** (pestaña Concreto, "Tipo de barra"): **A, barra U** (patas rectas; bajo el cono se desarrolla ld y
-  sobre el cono el tramo horizontal actua como gancho, ldh) y **B, barra Omega** (patas con gancho estandar de 90° hacia afuera, cola de 12·db;
-  se desarrolla ldh bajo y sobre el cono). Se dibujan como barras redondas con doblez de radio interior 3·db (3D, con cotas, y elevacion) y se
-  revisan: resistencia a traccion (φ·n·Ab·fy), desarrollo bajo el cono, desarrollo sobre el cono, altura del pedestal y, en la Omega, el
-  recubrimiento lateral de la cola.
-- **Cordon plastico sin suavizar** (como en el paper): la fuerza se lee por elemento (la fluencia redistribuye los picos) y el
-  elemento del cordon no pasa de ~28 mm. En el ejemplo PB-01_W14X90 (referencia externa: 77.7 % en el ala −Y exterior) el programa da 0.72. El criterio
-  elastico conserva el suavizado de 4 veces el cateto.
-- El metal base solo se verifica con electrodo sobrecompatible (AISC J2.4).
-
-## Novedades de la 3.2.0: un solo visor con cotas, y criterios del paper de soldaduras
-
-- **Un solo visor en "Modelo y vistas"** (con OpenGL): reemplaza a los dibujos de planta y de elevacion. Botones: Iso, **Planta** (solo la
-  placa con sus agujeros, P1..Pn y cotas; la columna y los rigidizadores en gris tenue), **Frontal** y **Lateral** (ortograficas, con la
-  longitud de anclaje: hef, longitud total L, tp, mortero, stand-off, ancho de la placa, separacion de pernos y el gancho eh) y un
-  interruptor **Cotas**. Al girar a mano la vista deja de ser de plano. El concreto es translucido y ahora se dibuja el **mortero**
-  (grout) bajo la placa y la tuerca de nivelacion cuando hay stand-off; hef se mide desde la superficie del concreto. Sin OpenGL se usan
-  los dibujos de siempre.
-
-## Criterios del paper de soldaduras
-
-Basado en Ghimire, Wald, Vild y Kabelac, *Numerical design calculation of the fillet weld resistance*, Welding in the World (2023):
-
-- **Cordon plastico (5 %), segun el paper.** Con el modelo de conectores, la soldadura es ahora elasto-plastica: cada conector
-  (normal solo-traccion y cortante x, y) fluye en la resistencia de diseno AISC J2.4, φ·0.60·FEXX·garganta (x1.5 si trabaja
-  transversal, J2-5), con una rama plastica corta de pendiente k/1000. Eso redistribuye los picos locales de las esquinas en lugar de
-  limitarlos con un factor. El D/C del cordon vale 1 cuando la deformacion plastica de la garganta llega al limite (5 %, editable) y la
-  MEDIA de cada cara se exige hasta 1.0. El criterio anterior (elastico con pico limitado) sigue disponible en Elementos finitos. Si
-  CalculiX no converge con el cordon plastico, se repite con el cordon elastico y se avisa.
-- **Reduccion por cordon largo (AISC J2.2b(d)).** El paper confirma que el FEM no captura esta reduccion. Se aplica β a los filetes con
-  L > 100·w: β = 1.2 − 0.002·L/w (0.6 a 300·w; longitud efectiva 180·w despues). Es conservador para cordones no cargados en sus
-  extremos; se puede desactivar en Elementos finitos.
-- La resistencia por linea sigue siendo la de AISC con el incremento direccional (coincide con la Ec. 23 del paper).
-
-## Novedades de la 3.2.0: criterios del paper de soldaduras
-
-Basado en Ghimire, Wald, Vild y Kabelac, *Numerical design calculation of the fillet weld resistance*, Welding in the World (2023):
-
-- **Cordon plastico (5 %), segun el paper.** Con el modelo de conectores, la soldadura es ahora elasto-plastica: cada conector
-  (normal solo-traccion y cortante x, y) fluye en la resistencia de diseno AISC J2.4, φ·0.60·FEXX·garganta (x1.5 si trabaja
-  transversal, J2-5), con una rama plastica corta de pendiente k/1000. Eso redistribuye los picos locales de las esquinas en lugar de
-  limitarlos con un factor. El D/C del cordon vale 1 cuando la deformacion plastica de la garganta llega al limite (5 %, editable) y la
-  MEDIA de cada cara se exige hasta 1.0. El criterio anterior (elastico con pico limitado) sigue disponible en Elementos finitos. Si
-  CalculiX no converge con el cordon plastico, se repite con el cordon elastico y se avisa.
-- **Reduccion por cordon largo (AISC J2.2b(d)).** El paper confirma que el FEM no captura esta reduccion. Se aplica β a los filetes con
-  L > 100·w: β = 1.2 − 0.002·L/w (0.6 a 300·w; longitud efectiva 180·w despues). Es conservador para cordones no cargados en sus
-  extremos; se puede desactivar en Elementos finitos.
-- La resistencia por linea sigue siendo la de AISC con el incremento direccional (coincide con la Ec. 23 del paper).
-
-## Novedades de la 3.1.3
-
-- Con la columna inclinada, las flechas de carga siguen sus ejes: Pu va a lo largo de la columna, Vux/Vuy perpendiculares a ella y los arcos de Mux/Muy en sus planos.
-
-## Novedades de la 3.1.2
-
-- Los formularios ya no se mueven al pasar el cursor sobre los campos (sobre todo en Pernos): el panel de ayuda del pie tiene
-  altura fija con su propio scroll y la barra vertical del formulario siempre esta presente, asi el ancho no cambia.
-
-## Novedades de la 3.1.1
-
-- La **arandela** se dibuja sobre la placa (bajo la tuerca) en el 3D y en la elevacion, con el diametro y espesor del proyecto.
-- **Ganchos L y J** con doblez circular real (radio interior 1.5·db): L a 90° con pata de largo eh; J a 180° con cola de 4·db (o eh/2).
-- El visor 3D **no salta** al editar: conserva la camara (giro, zoom y desplazamiento) y solo la reescala si el modelo cambia de tamaño.
-  "Encuadrar" (o doble clic) vuelve a ajustar.
-
-## Novedades de la 3.1
-
-- **Visor 3D en tiempo real (OpenGL).** "Modelo y vistas" y "Analisis FEM" usan ahora un visor OpenGL con z-buffer por pixel: el orden de
-  las piezas es siempre correcto (columna, placa, tuercas, pernos y pedestal translucido) y la rotacion es fluida (>= 30 fps; con tarjeta
-  grafica, cientos). Izquierdo: girar. Derecho o central: desplazar. Rueda: zoom. Doble clic: encuadrar. Barra: Iso / Frontal / Lateral /
-  Planta, perspectiva u ortografica y guardar imagen. Si el equipo no ofrece OpenGL 2.1 (o se define `PB_NO_GL=1`) se usa el visor matplotlib
-  de siempre. La memoria de calculo sigue usando matplotlib.
-- **Tema claro por defecto** (no depende del perfil de Windows) y un interruptor sol/luna arriba a la derecha; la eleccion se recuerda y
-  los graficos siempre van sobre fondo blanco. El logo se adapta al tema oscuro.
-- **CALCULAR** sobre las pestañas del panel izquierdo.
-- La rueda del raton solo cambia un campo numerico o una lista si ya tiene el foco; si no, desplaza el panel.
-
-## Renderizado 3D (3.0, solo memoria y respaldo)
-
-Todas las caras de acero (placa, pernos, tuercas, columna, rigidizadores, llave) van en **una sola coleccion** ordenada por profundidad (cara mas cercana,
-algoritmo del pintor por cara) en vez de una coleccion por pieza; el pedestal translucido se parte en caras traseras (se pintan antes del acero) y
-delanteras (despues) segun la camara, y se reordena al girar. Una rotacion completa tarda < 0.1 s.
-
-## Soldadura en el FEM: pico y media
-
-Cada cara del cordon se evalua con un **D/C pico** (punto mas cargado, elastico) y un **D/C media** (fuerza de la cara / su longitud). El pico se admite
-hasta `Limite del D/C pico` (Elementos finitos; 1.5 por defecto, por la redistribucion plastica de un filete ductil) y la media hasta 1.0; el D/C de la fila es max(pico / limite, media). El calculo cerrado equivale a la media.
-
-## Version 3.0: acero elasto-plastico en todas las piezas y sin motor de placas
-
-Se **retira el motor de placas (shell)** de la 2.0: el unico analisis es el **solido 3D** (tetraedros, con arandelas y conectores de soldadura). Con plasticidad el motor de placas no convergia en varios casos (compresion con contacto unilateral, el tubo de comparacion) y modelaba peor la soldadura y el von Mises. Los archivos antiguos con ese motor elegido se abren sin problema y usan el solido.
-
-### Plasticidad
-
-Por defecto el 3D usa acero elasto-plastico perfecto (limite φ·Fy del acero de CADA pieza: placa, perfil, rigidizadores, llave y
-arandelas): el esfuerzo queda acotado, desaparecen los picos puntuales y se verifica la deformacion plastica equivalente (PEEQ) ≤ 5 %. La
-placa se verifica con el maximo nodal; el perfil, los rigidizadores y la llave, con el promedio en un circulo de radio ≈ espesor, porque el
-borde del cordon es una singularidad de malla (en el tubo de comparacion: placa 0.016 %, perfil 0.2 % promedio y 1.3 % puntual). El von Mises
-promediado pasa a ser informativo. El von Mises que se dibuja se **recorta en φ·Fy** del acero de cada pieza (CalculiX extrapola a los nodos y puede pasarse del tope; en el tubo de comparacion 359 → 285 MPa, 154 nodos); la verificacion no cambia. Se desactiva en Elementos finitos (vuelve al criterio elastico ≤ 0.9·Fy); si CalculiX no converge con
-plasticidad, el programa usa el criterio elastico y lo avisa.
-Con barras U la condicion A de ACI (φ = 0.75) se aplica sola; la casilla manual se elimino. En el visor, el analisis elasto-plastico reporta
-solo el punto maximo, bajo la escala de colores.
-
-## Barras U, cargas en el visor y elevacion (2.1)
-
-- **Barras U de refuerzo del arrancamiento** (pestaña Concreto): diametro de barra (#3 a #10), cantidad de U (cada una aporta 2 patas),
-  fy, profundidad del tramo horizontal y largo de pata (0 = automatico). Capacidad del refuerzo = φ·n_patas·Ab·fy con φ = 0.75
-  (ACI 17.5.2.1 / 17.7.2.5); sustituye al concreto en traccion y cortante si resiste mas. Se verifica ademas el desarrollo de la pata
-  bajo el cono de falla (ld, ACI 25.4.2.3; el cono se cruza a hef − d/1.5) y el gancho sobre el cono (ldh, ACI 25.4.3). Se dibujan en la
-  elevacion (con la cota Ld) y en el 3D. El analisis 3D de elementos finitos no modela las barras.
-- **Cargas en el visor 3D:** casilla "Mostrar cargas" en Modelo y vistas y en Analisis FEM: Pu (rojo), Vux/Vuy (azul) y Mux/Muy (violeta)
-  de la combinacion activa, con su valor.
-- **Elevacion:** el mortero se dibuja sobre el concreto y el stand-off como tuerca de nivelacion.
-
-## Identidad visual (2.1)
-
-Icono propio del programa y del .exe (`placabase/data/steelconpro.ico`), logo en la ventana, pantalla de inicio, "Acerca de" y el encabezado de las memorias PDF y Word; barra con acento naranja y boton CALCULAR de marca. Los recursos estan en `placabase/data/` y los colores en `placabase/brand.py`.
-
-## Novedades de la 2.1: combinaciones de carga, flexion del perno y nueva organizacion
-
-- **Flexion en los anclajes (stand-off):** Pernos > "Separacion libre placa-concreto". Con valor > 0 el cortante
-  flexiona el perno en el tramo libre l = stand-off + mortero + tp/2 (se verifica si stand-off + mortero > db/2; un mortero mas delgado lo cubre el factor 0.80 de ACI): M = V·l/2 (doble empotramiento) o V·l (voladizo);
-  se verifica φMn = 0.90·Fy·Z (AISC F11) y la interaccion traccion-flexion T/φTn + M/φMn ≤ 1 (AISC H1-1a). La
-  traccion sale del 3D. El stand-off tambien suma al brazo del cortante del 3D y a la longitud del resorte del perno.
-- **Combinaciones de carga:** la pestaña Cargas (ahora justo despues de Proyecto) es una tabla; cada fila es una
-  combinacion (Pu, Mux, Muy, Vux, Vuy). CALCULAR corre el 3D de todas (solo las que no tienen 3D vigente) y el
-  veredicto es el de la mas desfavorable. El combo "Combinacion" de la barra superior elige la que se dibuja y
-  se detalla. La memoria detalla la que gobierna e incluye la tabla de todas.
-- **Boton CALCULAR (F8)** junto al D/C de la barra superior. Hasta calcular no se muestra ninguna verificacion,
-  D/C, memoria ni tabla de resultados ("SIN CALCULAR"); si se edita algo, el resultado vuelve a quedar sin calcular.
-- **Pestañas:** "Modelo y vistas" (solo geometria: 3D + planta + elevacion, que tambien alterna con el detalle del rigidizador; sin cuadricula), "Analisis FEM" (selector de combinacion, campos, soldadura y pernos; con "Placa base" se rotulan los anclajes y el mas exigido va en rojo) y "Resultados" (combinaciones, verificaciones, botones de memoria PDF/Word y, con "Mostrar calculos detallados", la memoria; al hacer clic en una fila se salta a su calculo). CALCULAR esta junto a Guardar; el D/C, en la esquina superior derecha.
-
-## Novedades de la 2.0 (motor de placas, retirado en la 3.0)
-
-La 2.0 incluyo un motor de elementos tipo placa (shell S6). Se retiro en la 3.0; ver arriba.
-
-## Novedades: malla 3D automatica, reintentos y boton para cancelar
-
-- **Tamano de malla automatico** (`Calidad de la malla 3D → Automatica`, con tamano manual = 0): el mayor entre
-  1.2 veces el radio de promedio del von Mises (r = factor × espesor) y raiz(area de la placa / 400), sin
-  pasar de 1/4 del lado menor. Sale del estudio de convergencia (placa 500×500×20 mm, 1000 kN de traccion,
-  mallas de 30 a 12 mm): con r de 15-20 mm el promedio varia ±2 % para elementos de hasta 1.2·r; la traccion
-  en pernos varia < 0.5 %. En placas grandes manda el costo (modelo de ~70-90 mil nodos) y el radio de
-  promedio sube a lc/1.2. "Fina" usa 0.65 veces ese tamano. Un tamano manual > 0 tiene prioridad.
-- **Reintentos:** si Gmsh o CalculiX fallan (tetraedros invalidos, sin convergencia) el analisis se repite solo
-  con malla 1.35 y 1.8 veces mas gruesa. El paso de carga de CalculiX ya no baja de 1e-3 (antes 1e-5 y se
-  quedaba iterando con incrementos minimos).
-- **Cancelar:** la ventana "Analisis 3D" tiene el boton *Cancelar analisis*, que mata Gmsh/CalculiX en curso
-  (tambien al cerrar el programa).
-
-## Novedades: un solo analisis de elementos finitos (el solido 3D) y soldadura con conectores
-
-**Se elimino el FEM 2D interno** (placa de Mindlin, `fea.py`), su pestaña, sus mapas y la exportacion de
-cascarones. El unico analisis de elementos finitos es el **modelo solido 3D** (Gmsh + CalculiX), y las
-verificaciones FEM salen de el:
-
-| Fila del veredicto | Que verifica | Criterio |
-|---|---|---|
-| `fem_bolt` | traccion del perno mas cargado (reaccion de los resortes del anillo de la tuerca) | AISC J3.6, φ·0.75·Fu·Ab |
-| `fem_press` | presion de contacto maxima sobre el concreto | AISC J8 |
-| `fem_vm` | von Mises **promediado** en la placa (r = 1 espesor; el pico puntual no converge) | ≤ 0.90·Fy (criterio del programa) |
-| `fem_weld…` | una fila por zona de soldadura perfil-placa | AISC J2.4 |
-
-**El veredicto lo da el 3D.** Mientras no exista un 3D vigente (hecho con el proyecto tal como esta ahora; la
-firma ignora nombre, autor y unidades) la barra superior dice **"REALIZAR ANALISIS 3D (F8)"** en ambar (y
-los reportes "PENDIENTE — realizar analisis 3D"): se muestran las verificaciones de calculo cerrado pero no
-se declara CUMPLE / NO CUMPLE. Al terminar el 3D (malla rapida, ~30 s) todo se recalcula solo y aparece el
-veredicto. La fuerza de cada perno para las verificaciones de acero y de concreto (AISC J3, ACI 17) sale
-directamente del 3D (el perno de diseno es el mas cargado y el grupo traccionado son los pernos con T > 0).
-El reparto lineal que se uso para validar el 3D se elimino del programa y de la memoria: coincidian con
-placa gruesa (0.97-1.00) y el 3D es la referencia.
-
-**Memoria de calculo.** La seccion 6 trae la soldadura por zona y la traccion por perno; la
-seccion 7 aisla la PLACA y muestra en planta: von Mises promediado de la cara superior y de la inferior
-(con la etiqueta del maximo y la curva 0.90·Fy), presion de contacto con la traccion de cada perno, y el
-desplazamiento vertical; despues las dos vistas 3D en perspectiva.
-
-### Soldadura perfil-placa: conectores entre cuerpos separados (`placabase/weldfe.py`)
-
-En el modelo fusionado anterior la union era monolitica (una CJP ideal): una zona sin soldar transmitia
-igual, la compresion pasaba por el cordon y la fuerza del cordon habia que deducirla de los esfuerzos del
-perfil (concentraciones de esquina que dependen de la malla). Ahora, por defecto (`Elementos finitos →
-Modelo de la soldadura`), despues de mallar (malla conforme) se **separan** el cuerpo superior (perfil y
-rigidizadores) y el inferior (placa y llave) duplicando los nodos de la interfaz, y solo se comunican por:
-
-- **Contacto solo-compresion** en toda la huella (un resorte por nodo, rigidez por area tributaria). El
-  cordon no trabaja a compresion (DG1).
-- **Conectores de cordon** en cada linea soldada: borde de la huella del perfil (cara exterior o interior
-  de cada pared, segun "a uno o dos lados") y base de cada rigidizador. Por nodo: un resorte normal
-  **solo-traccion** y dos de cortante. Rigidez por unidad de longitud = garganta de acero sobre una
-  longitud igual al cateto: filete 0.707·E y 0.707·G; PJP E y G; CJP 5·E y 5·G. Un lado sin cordon o una
-  zona "sin soldadura" **no** tiene conector.
-- Los resortes normales usan un nodo auxiliar ligado con `*EQUATION` (z del nodo superior, x-y del inferior)
-  para que midan solo el movimiento vertical aunque el perfil se deslice: sin el, CalculiX inclina el
-  resorte con el deslizamiento y el alargamiento se contamina con Δ²/2δ (llegaba a falsear 40 % la
-  compresion de los nodos de punta de ala).
-
-La fuerza del cordon se lee **directa del conector** (F = k·Δ), sin integrar esfuerzos. Se suaviza por linea
-en una ventana movil de 4 veces el cateto (nunca menos de 3 elementos; equivale a la redistribucion por
-ductilidad de un cordon real) y se compara, por linea, con `φ·0.60·FEXX·garganta·kd` (AISC J2.4, kd de
-J2-5) y, con la suma de las lineas de la pared, con la rotura del metal base. D/C pico = maximo de la curva
-suavizada; D/C media = fuerza de la linea repartida en su longitud. El modelo fusionado sigue disponible
-como respaldo.
-
-Comprobaciones (`python selftest.py --3d`, y corridas de prueba con W14X90, HSS con rigidizadores y tubo
-redondo): equilibrio vertical del cuerpo superior contacto − cordones = Pu (−0.1 kip en 400); en **traccion
-pura** de 100 kip los cordones toman 100.08 kip, el contacto 0.000 y los pernos 100.00; el cortante de los
-cordones suma 29.9 kip contra Vux = 30; el equilibrio de momentos cierra en 1 % (la diferencia es el P-Δ
-del giro del nodo de carga). Con la web sin soldar, el alma no transmite y su carga pasa a las alas. En
-PB-01 (malla rapida) el pico suavizado de la ala mas cargada es 5.8 kip/in contra 8.9 del metodo fusionado
-por esfuerzos (que incluye la concentracion de esquina). Tarda lo mismo que antes (~25-30 s).
-
-**Convergencia de malla de la soldadura** (PB-01): malla rapida (16 mil nodos, 24 s) contra automatica (58 mil
-nodos, 3 min): pico suavizado del ala mas cargada 5.82 contra 5.94 kip/in (−2 %), del ala opuesta 1.97
-contra 1.90, del alma 1.18 contra 1.20; medias dentro de 1-2 %; traccion en pernos 0.33 contra 0.31 kip.
-El metodo fusionado por esfuerzos no convergia en los picos; la flexibilidad finita del conector es la que
-regulariza la esquina.
-
-**Limitaciones.** La rigidez del cordon es una idealizacion (garganta sobre una longitud = cateto), no una
-curva carga-deformacion de soldadura; el contacto es sin friccion; el CalculiX incluido para Windows
-(2.14) no se probo con estas tarjetas (`*EQUATION`, `SPRING2`, `SPRINGA` no lineal): se probo con 2.21. Si
-falla, use "Fusionado" en `Modelo de la soldadura`.
-
-## Novedades de la 1.2
-
-| Cambio | Dónde |
+| Elemento | Qué es |
 |---|---|
-| **Memoria detallada**: cada ecuación con su símbolo, fórmula, sustitución numérica y resultado, al estilo CalcPad | Pestaña Memoria detallada, y anexo en PDF y Word |
-| El **análisis 3D se ejecuta y se ve dentro del programa**: Gmsh y CalculiX corren en segundo plano y el resultado se dibuja en 3D | Pestaña Modelo 3D |
-| Los **pernos van etiquetados P1, P2…** en planta, en los mapas del FEA y en la tabla de reacciones | Planta, Elementos finitos |
-| **Todo** sale en las unidades elegidas: también la columna de observaciones, los ejes de los dibujos y los títulos | Toda la aplicación |
-| **Descripción de cada dato de entrada** en un panel al pie de cada pestaña, más la convención de signos de las cargas | Los 65 campos de entrada |
+| **Miembros** | cualquier número (columnas, vigas, diagonales; cualquier sección y ángulo); **uno es el principal, que usted designa** (el que recibe a los demás, como el miembro de apoyo de IDEA StatiCa) |
+| **Operaciones** | las de conexión (placa simple, doble ángulo, asiento, placa extrema, alas soldadas, cartelas), **placa** (refuerzo soldado o atornillado, cartela o rigidizador, de forma rectangular, triangular, trapecio, circular, ranurada, con esquina recortada o polígono libre, con abertura circular, rectangular o que rodea a un miembro; también sobre el **extremo** de un miembro, sobre la cara de un miembro, de la placa base o de **otra placa**), **pernos**, **soldadura de filete** (por bordes de la placa, con inicio y largo, filete/CJP/PJP, o **contorno de un miembro** contra una cara), **ángulo** como pieza (soldado o atornillado), **huecos y ranuras**, **recorte de un miembro** contra la cara de otro elemento o en **inglete**, **corte de elementos**, corte del extremo, placas de continuidad y **placa base** (anclajes ACI 318-19, llave de corte, rigidizadores, soldadura; cálculo cerrado y análisis 3D por elementos finitos sólido con Gmsh + CalculiX) |
+| **Cargas y análisis** | **análisis nodal** (equilibrio del nudo por caso de carga; de él salen las cargas de la placa base), verificación por código (AISC 360-22, AISC DG1, ACI 318), vista 3D, memoria de cálculo; análisis FEM 3D de la placa base |
 
-## Cortante en el modelo 3D
+**No hay un módulo de placa base aparte** ni «tipologías» de nudo: se crea una conexión, se le agregan miembros y las operaciones que se necesiten, y el tipo de nudo lo define lo que usted arma.
+Los archivos y plantillas de placa base de las versiones anteriores abren como una conexión con la operación *Placa base* (mismos resultados).
 
-- El cortante entra a la altura e (brazo automatico: sin llave tp/2 + mortero; con llave tp + H/2; o manual en
-  Elementos finitos), lo que genera el par V·e sobre la placa: con Vux ≠ 0 los pernos de un lado quedan mas
-  cargados.
-- Convencion de signo: Muy > 0 tracciona el lado −X (mano derecha).
+Normas: **AISC 360-22**, **AISC 358/341** donde aplique; placa base: **AISC Design Guide 1 (2ª Ed.)** y **ACI 318-19 Cap. 17**.
 
-## Novedades: malla 3D rapida (predeterminada) y von Mises promediado
+> **Cambio de nombre (1.1).** El programa antes tenía otro nombre y otra numeración de versiones; la de SteelConPro empieza en 1.1. Los proyectos se guardan como `.scp`; los archivos `.pbase` y el
+> formato de libro de las versiones anteriores se siguen abriendo (al guardar quedan como `.scp`).
 
-Pestaña Elementos finitos → "Calidad de la malla 3D": **Rapida** (predeterminada; tetraedros del
-doble de tamaño, ~30 s) o **Automatica** (fina, ~3 min).
+**Unidades configurables**: longitud en in / ft / mm / cm / m, fuerza en kip / lbf / kN / N / tonf / kgf, momento y esfuerzo por separado, para cada proyecto (clic en el título del proyecto).
+Se aplican a las entradas, a los resultados y a los reportes. El cálculo interno siempre corre en in-kip-ksi. Los proyectos nuevos arrancan en **mm, kN, MPa, kN·m** (o en el conjunto que se elija al crearlos).
 
-El von Mises PUNTUAL del sólido no converge (crece al refinar en las aristas vivas), asi que el
-programa reporta ademas el **von Mises promediado**: promedio del tensor de esfuerzos, ponderado
-por el area de cada nodo, en un circulo de radio r (predeterminado = 1 espesor de placa; nunca
-menor que el tamaño del elemento) sobre la misma cara de la placa; la cara superior excluye lo
-cubierto por el perfil. Ese es el "esfuerzo maximo" de la etiqueta del visor y de la memoria.
+## Pantalla de inicio (proyectos)
 
-Rapida vs automatica (3 conexiones, r = 1 espesor): traccion en pernos, presion y desplazamiento
-difieren ≤ 0.5 %; el von Mises promediado difiere −2.4 % (PB-01 caso A: 14.96 vs 15.33 ksi),
-−0.6 % (caso B: 25.36 vs 25.5) y +0.4 % (PB-02: 20.99 vs 20.91). Con un radio menor que el
-tamaño del elemento (0.5 espesores en la malla rapida) la diferencia sube a +21 % (caso A):
-por eso el radio tiene ese minimo.
+Como el panel de proyectos de Terrastruct: los proyectos son archivos `.scp` en una **carpeta de trabajo** (por omisión `Documentos\SteelConPro`; se cambia abajo a la izquierda) y se organizan en **carpetas**
+(anidadas), con **favoritos**, **recientes**, búsqueda, orden (más recientes, nombre) y vista en tarjetas con **miniatura 3D** o en lista. Desde cada tarjeta se abre, renombra, duplica, mueve a una carpeta,
+marca como favorito, muestra en el explorador o elimina. *Nuevo proyecto* pide nombre, carpeta y unidades y abre una conexión en blanco; *Abrir archivo* importa un `.scp` o `.pbase` a la carpeta de trabajo.
+La primera vez, la carpeta `Ejemplos` trae los proyectos de ejemplo. También están aquí las bibliotecas de **secciones** (con Section Designer), **materiales** y **plantillas**.
 
-## Convergencia de malla del 3D (PB-01, W14X90, placa 22×22×2 in)
+## Editor
 
-Se corrio el modelo solido (Gmsh + CalculiX 2.21). Los estudios de esta seccion se hicieron antes de
-mover los resortes horizontales de los pernos a la cara inferior (cambio de ≤ 1 % en placas de
-2 in; ver la calibracion del 3D arriba).
+Barra superior: volver al inicio, nombre del proyecto y **pestañas de conexiones** (un proyecto puede tener varias; clic derecho para renombrar, duplicar o eliminar), deshacer / rehacer (`Ctrl+Z` / `Ctrl+Y`),
+bibliotecas, informe (PDF, Word, STEP) y **Calcular**. El proyecto se guarda solo (y con `Ctrl+S`). A la izquierda el **árbol**: *Miembros* (★ = principal), *Operaciones* (con la barra de D/C de cada una; las que dependen de una placa
+cuelgan de ella) y *Cargas*. Al centro el **visor 3D** (Iso / Planta / Frontal / Lateral, ajustar, cotas, etiquetas, mostrar herrajes, guardar imagen); clic en una pieza la selecciona en el árbol. A la derecha, **Resultados**, **Memoria** y,
+si hay placa base, **FEM**.
 
-Convergencia del 3D (caso B, tamano de malla objetivo en in):
+**Cada operación se edita en su propia ventana.** Al elegir *Agregar operación* se crea la operación con valores típicos y se **abre su ventana**; los cambios se ven en vivo en el 3D y en los resultados, *Cancelar* los revierte y
+*Agregar* / *Aceptar* los conserva. Doble clic en una operación del árbol la vuelve a abrir.
 
-| Malla | Nodos | Tiempo | Tracc. total | Perno max | p max | w placa | vM placa lejos | vM global |
-|---|---|---|---|---|---|---|---|---|
-| 2.0 | 15,912 | 0.5 min | 85.5 kip | 31.2 | 3.554 | 0.0475 | 26.5 | 138 |
-| 1.5 | 27,293 | 0.8 min | 85.5 kip | 30.8 | 3.543 | 0.0474 | 29.4 | 147 |
-| 1.0 (auto) | 56,911 | 3 min | 85.4 kip | 30.9 | 3.551 | 0.0475 | 44.2 | 172 |
-| 0.75 | 93,481 | 7 min | 85.5 kip | 30.8 | 3.549 | 0.0475 | 46.7 | 192 |
+- **Placa**: función (*Refuerzo*, *Cartela* o *Rigidizador*), **elemento al que se une** (un miembro, la placa base u otra placa creada antes) y **cara**; orientación (paralela a la cara o perpendicular, transversal o
+  longitudinal), forma (rectangular, triangular o con esquina recortada), largo, ancho, posición y giro, espesor y acero; **unión soldada** (cateto y contorno) o **atornillada** (diámetro, calidad, filas, columnas y separaciones).
+  Una placa nueva es un elemento al que otras operaciones pueden unirse: *una placa que rigidiza otra placa* es una placa cuyo elemento padre es la primera. Al borrar una placa se borran en cascada las que dependen de ella (se avisa antes).
+- **Pernos**: elemento y cara de partida, **elementos que atraviesan** (se marcan en la lista), diámetro, calidad, filas, columnas, separaciones y posición.
+- **Soldadura de filete**: se marcan **qué placas se sueldan** (cordón de filete adicional entre cada placa y la cara a la que está unida).
+- **Corte de elementos / corte del extremo**: se marcan **los miembros que se cortan**, el extremo, las profundidades superior e inferior y el largo del corte.
+- **Placa base**: miembro y extremo, y todos sus datos en pestañas (*Cargas*, *Orientación*, *Placa*, *Pernos*, *Llave de corte*, *Rigidizadores*, *Soldadura*, *Concreto*, *Elementos finitos*). El perfil es el del miembro que la lleva.
 
-Las cantidades globales (traccion en pernos, presion, deflexion, |U|, reacciones) estan
-convergidas desde la malla de 2.0 in (variacion < 1.5 %); una malla de 2.0 in basta para
-ellas y corre en ~30 s. El von Mises puntual NO converge (crece al refinar; el maximo nodal en la placa lejos de las
-aristas sube 26.5 → 46.7 ksi). El promediado en r = 1 espesor si: 25.4, 25.2, 25.5 y 25.5 ksi
-para las mallas de 2.0, 1.5, 1.0 y 0.75 in.
+Las operaciones generales (placa, pernos, soldadura) se verifican con las **fuerzas de diseño que usted escriba en la operación** (cortante y tracción): placa (fluencia y rotura en tracción, fluencia por cortante, esbeltez del rigidizador),
+pernos (separación, distancia al borde, cortante, tracción, aplastamiento y desgarramiento por capa) y soldadura (cateto mínimo y máximo, resistencia). Con las fuerzas en cero solo se comprueban las condiciones geométricas.
 
-## Novedades: resultados 3D en la memoria y soldadura parcial
+### Cargas y análisis nodal
 
-- Tras un analisis 3D, la memoria (PDF y Word) agrega una seccion con las imagenes de von Mises
-  y de desplazamiento sobre la geometria deformada, con una etiqueta (★) en el esfuerzo maximo.
-  El grafico 3D se ajusta al ancho y alto disponibles y se reajusta al cambiar el tamaño.
-- Si alguna zona del perfil esta "Sin soldadura" (p. ej. un W solo soldado en el alma), sale un
-  aviso y se verifica el contorno PARCIAL por el metodo elastico sobre las lineas soldadas; la
-  compresion se transmite por contacto.
+Una conexión es **un nodo** con el miembro principal y cualquier número de miembros que llegan a él. En *Cargas* se escribe, por caso de carga, la **acción de cada miembro sobre el nudo** en su extremo junto al nudo, en sus ejes
+locales (x a lo largo del miembro hacia afuera del nudo, N > 0 = tracción; z el peralte; y = z × x), y opcionalmente una **carga externa en el nudo** (miembro «Carga externa», ejes globales: N = Fx, Vy = Fy, Vz = Fz, T = Mx, My, Mz).
+El miembro principal puede dar sus cargas en un lado; **la acción del principal en el otro lado (el *lado que equilibra*) no se escribe: se calcula** por equilibrio de fuerzas y de momentos del nudo
+(`R = −(Σ F + F externa)`, `M = −(Σ (M + r × F) + M externo)`, con los momentos respecto del cruce de ejes y `r` el punto donde cada miembro llega al eje del principal). La pestaña **Nudo** del editor muestra, por caso, las acciones
+en ejes globales, la reacción del principal en sus ejes locales y comprueba que ΣF = ΣM = 0.
 
-## Novedades: pegar coordenadas desde Excel
+**Placa base**: si el nudo tiene casos de carga, las combinaciones de la placa base **salen del análisis nodal** (un caso = una combinación): la carga sobre la placa es la opuesta a la reacción del apoyo sobre el miembro, trasladada
+del nudo al centro de la placa (Pu, Mux, Muy, Vux, Vuy en los ejes del miembro, girados con la *Rotación* de la placa; Mux > 0 tracciona el lado +Y, Muy > 0 el lado +X). Sin casos de carga se usan las combinaciones escritas en la operación.
+Esto vale para la placa base en el lado que equilibra del principal, en el lado dado del principal y en un miembro conectado (en éste, el brazo se mide hasta el extremo libre dibujado, sin el retranqueo de los herrajes).
+Los miembros conectados se verifican con las cargas que usted escribió; las operaciones generales (placa, pernos, soldadura) siguen usando las fuerzas de diseño de su propia ventana.
 
-Pernos → Coordenadas manuales: boton **Pegar desde Excel** (reemplaza la lista con las
-dos columnas x, y del portapapeles) o **Ctrl+V** sobre una celda (sobrescribe desde ella y
-agrega filas). **Ctrl+C** copia las filas seleccionadas hacia Excel. Se aceptan coma o
-punto decimal; encabezados y rotulos se ignoran; valores en las unidades actuales.
+### Resultados por operación
 
-## Novedades: rigidizadores radiales
+La pestaña **Resultados** agrupa las verificaciones **por operación** (`n. operación — elemento`), cada grupo con su barra de D/C (verde < 0.80, ámbar hasta 1.00, rojo arriba); los grupos que no cumplen se abren solos,
+y al elegir una operación en el árbol se lleva al grupo correspondiente. Arriba, el veredicto y las tarjetas de D/C máximo, qué gobierna y número de verificaciones; si cambia cualquier dato aparece *Desactualizado* hasta que termina el recálculo.
+La pestaña **Memoria** trae el desarrollo de las ecuaciones. En modo por lotes: `python run.py archivo.scp --pdf memoria.pdf`.
 
-Con columna circular (HSS redondo o tubo) los rigidizadores se disponen en forma
-RADIAL, repartidos por igual en 360° (cantidad = numero total de pletinas; angulo de la
-primera en "Angulo de arranque"). El ancho tributario y la reduccion de voladizo usan la
-separacion en arco a media proyeccion. La vista 3D ya no usa transparencias (el pedestal
-de concreto no se dibuja).
+**Qué verifica** (AISC 360-22, motores de fórmulas cerradas): placa simple (pernos con excentricidad por centro instantáneo de rotación, aplastamiento, fluencia, rotura y bloque
+de cortante, flexión, soldadura, tamaño de filetes, alma de la viga), doble ángulo, asiento, placa extrema a ras o extendida (columna I por el ala), fuerza del ala en alas
+soldadas CJP, cartelas (pernos, aplastamiento, ancho de Whitmore, bloque de cortante, fluencia y rotura del miembro, soldaduras) y placa base completa (DG1 + ACI 318-19 + FEM opcional).
 
-## Novedades: vista 3D de geometria
+**Qué no verifica** (aparece como *NO EVALUADO*, hay que revisarlo aparte): reparto de fuerzas de la cartela (UFM), pandeo del miembro en compresión, flexión local del ala y alma de la columna (J10), placas de continuidad,
+pandeo local del alma por el corte; las operaciones de conexión con miembros que no son perfiles I; el análisis de una cartela en compresión es simplificado. **Las operaciones generales usan las fuerzas que usted escribe: el programa
+no las obtiene de un análisis de la conexión (no hay CBFEM).** El análisis FEM sólido existe solo para la placa base. No hay operación de *huecos* (agujeros libres): los de los pernos se consideran en sus verificaciones, pero no se dibujan en las placas.
+La soldadura entre elementos une placas con la cara a la que están unidas; no une dos miembros cualesquiera.
 
-La pestaña **Modelo 3D** muestra siempre la geometria de la conexion (placa, perfil,
-pernos con tuerca, rigidizadores, llave de corte y pedestal transparente), dibujada
-directamente por el programa: no necesita Gmsh ni CalculiX y se actualiza al editar.
-El combo "Campo" tiene ahora "Solo geometria" (por defecto); tras un analisis 3D pasa a
-von Mises. La columna inclinada se dibuja inclinada.
+### Diseño sísmico (ASCE 7-05 / AISC 341-22 / ACI 318-19 17.10)
 
-## Novedades: columna inclinada
+Botón **Diseño sísmico** (icono de onda) en la sección *Cargas* del árbol. Por conexión:
 
-Pestaña **Perfil → Inclinacion de la columna**: giro alrededor de X y/o de Y (grados,
-respecto a la normal de la placa; 0° = perpendicular). Con inclinacion, Pu, Vux, Vuy,
-Mux y Muy se ingresan en los ejes de la **columna** (Pu axial, V transversal) y el
-programa los proyecta a los ejes de la placa con R = Ry·Rx antes de TODAS las
-verificaciones (aplastamiento, pernos, soldadura, llave, FEA, CalculiX, informes).
-Ejemplo: giro X = 30° → Pu,placa = Pu·cos30°, Vuy,placa = Vuy·cos30° + Pu·sin30°.
-Con la columna inclinada **no se permiten rigidizadores**: la casilla se bloquea y, si el
-proyecto ya los tenia, se desactivan al inclinar (o al abrir el archivo).
-El torsor Tz que aparece por la inclinacion no se verifica (se emite un aviso).
+1. **Sitio y sistema**: SDC (A–F), sistema (SMF, IMF, OMF, SCBF, OCBF, EBF, columna de gravedad o no detallado R = 3), Ωo (ASCE 7-05 Tabla 12.2-1, propuesto según
+   el sistema), ρ, SDS, f1 (factor de L, 2.3.2 excepción 1), Ry (0 = AISC 341-22 Tabla A3.2 según el acero) y H (altura del piso). Se muestran los límites
+   1.1·Ry·Fy·Z y 2·Ry·Fy·Z/H del miembro que lleva la placa base.
+2. **Tipo de cada caso de carga**: escriba en *Cargas* los casos de **servicio** (sin factorar) por miembro y márquelos como D, L, S, QEx o QEy. Los casos de
+   servicio no se diseñan.
+3. **Generar combinaciones**: crea en el nudo, para todos los miembros, los casos factorizados de ASCE 7-05 (el equilibrio es lineal):
+   gravedad (2.3.2, opcional) `1.4D`, `1.2D + 1.6L + 0.5S`, `1.2D + 1.6S + f1·L`; sísmicas (12.4.2.3) `(1.2 + 0.2·SDS)·D + ρ·QE + f1·L + 0.2·S` y
+   `(0.9 − 0.2·SDS)·D + ρ·QE`; con sobrerresistencia (12.4.3.2) las mismas con `Ωo·QE`. ±QE en cada dirección y, si se marca, 100 % + 30 % (12.5).
+   Se llaman `G#`, `E#` y `Ω#`; al regenerar se reemplazan (los casos escritos a mano se conservan).
 
-## Novedades de la 1.5
+**Placa base** (cada combinación lleva su tipo y su parte sísmica, que sale del caso virtual de solo E):
+- AISC 341-22 D2.6: en las combinaciones Ω el momento y el cortante de la placa se limitan a 1.1·Ry·Fy·Z (si la base es empotrada) y 2·Ry·Fy·Z/H
+  (se marcan "lim. D2.6"); la memoria trae los límites.
+- ACI 318-19 17.10 (solo SDC C a F): fracción sísmica de la tracción y del cortante; si la de tracción pasa del 20 % (17.10.5.1) se aplica **0.75 a los modos de
+  concreto en tracción** (arrancamiento, extracción, desprendimiento lateral y adherencia, 17.10.5.4); **el cortante no se reduce** (17.10.6); τcr × 0.8 y
+  τuncr × 0.4 en adherencia. Opcional, **anclaje dúctil** (17.10.5.3(a)): acero dúctil, Nua/(1.2·Nsa) ≥ relación del concreto, estiramiento ≥ 8·da
+  (camisa + mortero + stand-off + tp) y futa/fya ≥ 1.3 (F1554 Gr.105 no cumple salvo rosca recalcada). Barras U/Omega solo Gr.60/80 (17.10.4).
+- Avisos: adhesivo sin calificación ACI 355.4, concreto no fisurado, parte sísmica > 20 % sin combinaciones Ωo, soldaduras de demanda crítica (A3.4b),
+  fuerzas de las riostras (D2.6a/b), 12.5.4. Sección **S. REQUISITOS SÍSMICOS** en la memoria.
+- Sin casos del nudo, las combinaciones escritas en la operación de placa base tienen la columna **Tipo** (—, E, Ωo); una E/Ωo escrita a mano se toma 100 % sísmica.
+- La casilla anterior "Diseño sísmico (ACI 17.10, factor 0.75)" de la pestaña Concreto se quitó: los archivos que la tenían abren con el diseño sísmico activo y sus
+  casos marcados como sísmicos.
 
-| Cambio | Donde |
-|---|---|
-| **Catalogo AISC completo integrado**: 1,660 perfiles W, M, S, HP, C, MC, L, WT, MT, ST, HSS rectangulares y circulares, Pipe | pestana Perfil, lista Familia |
-| **Secciones personalizadas**: tipo (I, canal, angulo, te, HSS, tubo, pletina) y dimensiones libres; propiedades calculadas | Perfil > Nueva seccion |
-| **Secciones dobles espalda con espalda** con separacion (2L, 2C, 2WT...) | Perfil > Seccion doble |
-| **Llave de corte con cualquier perfil**, ademas de la placa | pestana Llave de corte |
-| **Biblioteca de materiales** propia: acero, anclajes y concreto | menu Materiales |
-| **Varias conexiones por archivo** y reportes de todas de una vez (uno por conexion) | panel Conexiones; Exportar |
-| Vista 3D centrada, con proporciones reales y **zoom con la rueda del mouse** (tambien en las vistas 2D) | Modelo 3D |
+Ejemplo: `ejemplos/SIS-01_portico_SMF_placa_base.scp`. Próximas partes: conexiones de riostras SCBF/OCBF/EBF (AISC 341 F1–F3) y placas extremas precalificadas
+(AISC 358 Cap. 6).
 
-### Como se calculan las secciones nuevas
+## Biblioteca de secciones y Section Designer
 
-Toda seccion (salvo las redondas) se describe como un conjunto de rectangulos:
-almas, alas, alas de angulo o pletinas. De ahi salen el dibujo, el solido 3D, las
-paredes donde se lee la soldadura y las propiedades de las secciones dobles y
-personalizadas. Para un perfil AISC simple se usan los valores de la tabla; los
-rectangulos reproducen esas propiedades con 1-2 % de diferencia (los redondeos de
-laminacion). Una seccion doble 2L4X4X1/2 con separacion de 3/8 in da Iy = 25.2 in⁴
-contra 25.1 del Manual.
+*Bibliotecas > Secciones* (o desde la pantalla de inicio) lista todas las secciones: catálogo AISC (1 660 perfiles), personalizadas y libres, con búsqueda por familia y propiedades. *Nueva sección* abre el **Section Designer**:
 
-**Soldadura de angulos, canales, tes, pletinas y secciones dobles.** Se verifica
-como grupo de soldadura por el metodo elastico en todo el contorno exterior,
-con la especificacion "perimetral" de la pestana Soldadura:
+- **Plantillas**: perfil I armado con alas distintas, I con cubreplacas, cajón soldado, canal, doble canal, te, ángulo, doble ángulo, tubo, barra maciza, cruz, polígono regular…
+- **Componentes** de cualquier forma: rectángulo (con giro), círculo, tubo y polígono (vértices pegables desde Excel); se editan por campos y se ven en el dibujo (clic para seleccionar). Duplicar y quitar.
+- **Propiedades en vivo** (A, anchos, Ix, Iy, J, Sx, Sy, Zx, Zy, rx, ry y peso), con aviso si hay componentes superpuestos (se contarían dos veces).
+- Un perfil estándar se abre como copia editable; la sección se guarda en la familia *Libre* y los proyectos que la usan la llevan dentro.
 
-    fz = −Pu/Lw + Mux·y/Ixw + Muy·x/Iyw   (+ traccion; la compresion va por contacto)
-    f  = raiz( max(fz,0)² + (Vux/Lw)² + (Vuy/Lw)² )   <=   φ·0.60·FEXX·garganta
+## Biblioteca de materiales
 
-La autoprueba lo contrasta con dos casos a mano (traccion pura y momento puro).
-Para estas secciones no se ofrecen rigidizadores.
+*Bibliotecas > Materiales*: **aceros**, **pernos de conexión** (Fnt y Fnv de AISC Tabla J3.2), **electrodos**, **varillas de anclaje** y **concretos**. Los de la biblioteca (AISC / ASTM / ACI) no se editan; los propios se agregan,
+quedan en todas las listas y cada proyecto lleva dentro los que usa.
 
-**Llave de corte con perfil.** En cada direccion de cortante se verifican:
-aplastamiento contra el concreto (ancho perpendicular × altura embebida), flexion
-con Z del perfil en ese eje, cortante con los elementos paralelos a la fuerza,
-soldadura como grupo en todo el contorno y desprendimiento del concreto. El giro
-admite 0° o 90°.
+## Plantillas
 
-### Varias conexiones
+*Bibliotecas > Plantillas de conexión*: guarda la conexión actual (miembros, operaciones y, si se quiere, cargas) con un nombre y la aplica a otra conexión (se puede deshacer). Cada plantilla es un `.json` en la carpeta de datos con las secciones y materiales propios que usa.
 
-Un archivo `.pbase` guarda ahora todas las conexiones del proyecto, junto con los
-perfiles personalizados y materiales propios que usen, para que abra igual en
-otra computadora. Los archivos de versiones anteriores (una sola conexion) se
-siguen abriendo. `Exportar > Reportes ... de TODAS las conexiones` genera un
-archivo por conexion en la carpeta que se elija; el analisis 3D se incluye en el
-reporte de una conexion solo si se corrio con esa conexion tal como esta.
+## Visor 3D
 
-## Novedades de la 1.4
+El visor usa three.js (WebGL) con sombreado plano de dos caras y aristas vivas, órbita con el ratón, etiquetas HTML y cotas en las unidades del proyecto. El programa arranca maximizado; hay tema claro y oscuro (abajo a la izquierda en la pantalla de inicio).
+Los herrajes del 3D son representaciones con proporciones razonables (placas, ángulos, pernos con cabeza y tuerca); las verificaciones se hacen con los datos de las operaciones.
+Los archivos `ejemplos/CN-01…CN-04.scp` son proyectos normales; se regeneran con `tools/make_examples.py`, que usa los nudos de prueba de `tools/node_presets.py`.
 
-| Cambio | Donde |
-|---|---|
-| **Gmsh y CalculiX incluidos**: el analisis 3D corre con un boton (o F8), sin instalar ni configurar nada | pestana Modelo 3D |
-| **Revision de soldadura en el modelo 3D**: fuerza por unidad de longitud en cada ala, alma o cara, con D/C pico y D/C media | pestana Modelo 3D y reportes |
-| Traccion por perno leida del modelo 3D | pestana Modelo 3D y reportes |
-| Concreto **solo a compresion** y pernos **solo a traccion** en el 3D (paso no lineal) | — |
-| Corregido: en el 3D el momento Mux/Muy no se aplicaba (iba a los grados de giro del nodo de referencia, que CalculiX ignora) | — |
-| **Anclajes postinstalados con adhesivo** (ACI 318-19 17.6.5) para varilla recta | pestana Pernos |
-| **Coordenadas manuales** de los anclajes | pestana Pernos |
-| Corregido: con traccion neta la traccion se reparte entre todos los pernos (antes solo los de +Y) | — |
-| Se quito la exportacion a Excel | — |
-
-## Novedades de la 1.3
-
-| Cambio | Donde |
-|---|---|
-| Todas las vistas graficas (planta, elevacion, rigidizador, FEA, 3D) dibujan y acotan en el sistema de unidades elegido | pestanas de salida |
-| Los reportes — PDF y Word — salen enteros en ese sistema: datos de entrada, verificaciones, FEA y memoria detallada | Exportar |
-| Tabla de tensiones perno por perno incluida en los tres reportes | Exportar |
-| El calculo y el FEA corren solos con cada cambio; ya no hay boton "Calcular todo" ni casilla de FEA automatico | — |
-| El analisis solido 3D se lanza y se ve dentro del programa (pestana Modelo 3D); ya no hay boton de exportacion en la barra | pestana Modelo 3D |
-| Criterio del agujero de anclaje seleccionable: Tabla 14-2, arandela F844 o ajustado | pestana Pernos |
-| Ejecutable portable para copiar y compartir | `build_portable.bat` |
-
-## Novedades de la 1.1
-
-| Cambio | Dónde |
-|---|---|
-| Sistema de unidades configurable, con presets | Pestaña Proyecto |
-| Ubicación de los rigidizadores: separación fija, corrimiento o alineados con los pernos | Pestaña Rigidizadores |
-| Forma de los rigidizadores: rectangular, triangular o con la esquina recortada, más destaje en el vértice | Pestaña Rigidizadores, vista Rigidizador |
-| Memoria de cálculo en **PDF** (sin necesidad de Word) | Exportar |
-| Tabla resumen de **tensiones perno por perno** | Pestaña Elementos finitos y los tres reportes |
-| Los **agujeros de perno se mallan** en el FEA; el perno apoya en el anillo de la tuerca, no en un punto | Pestaña Elementos finitos |
-| **Modelo sólido 3D** vía Gmsh + CalculiX, con la placa taladrada de verdad | Exportar |
+**Archivos anteriores.** Los `.scp` con nudos de la versión con tipologías y las plantillas que se guardaron con ellas se abren como conexión de nudo con la misma geometría y los mismos resultados. Los `.scp` con conexiones de las
+tipologías retiradas antes (placa de corte, doble ángulo, asiento...) se abren, pero esas conexiones se omiten (se avisa cuáles); las placas base se abren como conexión con la operación de placa base.
 
 ---
 
 ## 1. Usar y compartir
 
-**Si recibio `SteelConPro_portable.zip`:** descomprimalo donde quiera y abra
-`SteelConPro\SteelConPro.exe`. No hay que instalar nada: Gmsh va dentro del
-programa y CalculiX en `solvers\calculix`. No separe el `.exe` de su carpeta.
+**Si recibió `SteelConPro-1.1.0-portable.exe`:** ábralo (un solo archivo, no hay que instalar nada): lleva dentro Electron, el motor con Gmsh y CalculiX. La primera vez tarda unos segundos en desempaquetarse.
 
-**Para compilarlo desde este codigo fuente (Windows):**
+**Para compilarlo desde este código fuente (Windows):** instale **Python 3.11+** y **Node.js 20+** y haga doble clic en **`build_portable.bat`**: crea un entorno virtual, instala las dependencias, corre las autopruebas,
+compila el motor con PyInstaller (`dist\engine`), copia `solvers\` y arma con electron-builder `electron\dist\SteelConPro-1.1.0-portable.exe`. El flujo de GitHub Actions (`.github/workflows/build-windows.yml`) hace lo mismo
+y deja el `.exe` como artefacto.
 
-1. Tenga **Python 3.10 o superior** instalado.
-2. Doble clic en **`build_portable.bat`**.
+**Para probarlo sin compilar:** `ejecutar_sin_compilar.bat` (o, en cualquier sistema, `cd electron && npm install && npm start`; el motor se lanza con `python run.py --serve`; `SCP_PYTHON` elige otro intérprete).
 
-El script crea un entorno virtual, instala las dependencias (incluida la libreria
-de Gmsh), corre las autopruebas, compila, copia `solvers\` y deja:
-
-- `dist\SteelConPro\SteelConPro.exe` — el programa listo para usar.
-- `SteelConPro_portable.zip` — la misma carpeta comprimida, para compartir.
-
-`ejecutar_sin_compilar.bat` corre la aplicacion directamente con Python, util
-mientras se prueba.
+**Pruebas:** `python selftest.py` (motor, operaciones, API y servidor) y, con el motor y Playwright, `cd electron && node tests/smoke.js` (abre la aplicación real, el proyecto de ejemplo, el visor y la ventana de una operación).
 
 ### Uso por línea de comandos
 
 ```
-SteelConPro.exe                                      interfaz gráfica
-SteelConPro.exe --selftest                           autopruebas del motor
-SteelConPro.exe PB-01.pbase --pdf m.pdf --docx m.docx --inp m.inp
+SteelConPro-engine.exe --serve [--port N] [--token T]   servidor local del motor (lo lanza la aplicación)
+SteelConPro-engine.exe --selftest                       autopruebas del motor
+SteelConPro-engine.exe PB-01.scp --pdf m.pdf --docx m.docx --inp m.inp
 ```
 
-En modo lote devuelve código de salida 0 si cumple y 2 si no cumple, así que se
-puede encadenar en un script para verificar muchas placas de golpe.
+En modo lote devuelve código de salida 0 si cumple y 2 si no cumple, así que se puede encadenar en un script para verificar muchas conexiones de golpe.
 
 ---
 
@@ -622,7 +257,7 @@ tamaño, electrodo y si va a uno o ambos lados.
 
 ### 2.7 Elementos finitos
 
-Pestaña **Elementos finitos** (opciones) y pestaña **Modelo 3D** (analisis y resultados). El programa tiene
+Las opciones están en la pestaña *Elementos finitos* de la operación *Placa base*; el análisis se corre y se ve en la pestaña **FEM** del panel derecho del editor. El programa tiene
 un solo analisis de elementos finitos: el **modelo SOLIDO 3D**, dentro del programa (boton *Ejecutar
 analisis 3D* o `Cálculo > Análisis SÓLIDO 3D`, F8). Escribe un `.geo` con kernel OpenCASCADE que construye
 
@@ -632,7 +267,7 @@ analisis 3D* o `Cálculo > Análisis SÓLIDO 3D`, F8). Escribe un `.geo` con ker
 - la llave de corte por debajo de la placa,
 
 todo fusionado con `BooleanFragments` para obtener una malla conforme. Despues de mallar, la union
-perfil-placa se modela con **conectores** entre cuerpos separados (ver arriba, `weldfe.py`); el modelo
+perfil-placa se modela con **conectores** entre cuerpos separados (`steelconpro/weldfe.py`: contacto solo-compresion en la huella y, en cada linea soldada, un resorte normal solo-traccion y dos de cortante); el modelo
 "Fusionado" (union monolitica equivalente a CJP) queda como opcion.
 
 El programa encadena todo el proceso en segundo plano, sin congelar la ventana: malla con Gmsh en
@@ -650,7 +285,7 @@ como filas `fem_*` y a la memoria (secciones 6 y 7, con la placa aislada en plan
 
 Junto al `.geo` se deja tambien **`correr_3d.py`** por si prefiere lanzarlo fuera de la aplicacion, y todos
 los archivos quedan en la carpeta del proyecto, listos para abrir en PrePoMax o CGX. Gmsh y CalculiX vienen
-incluidos; indique otras rutas en la pestaña Elementos finitos si quiere.
+incluidos; indique otras rutas en la pestaña *Elementos finitos* de la operación si quiere.
 
 Una advertencia de lectura: los picos de von Mises PUNTUALES en aristas vivas — borde del agujero,
 encuentro perfil-placa — son **singularidades de malla**: crecen al refinar y no deben interpretarse como
@@ -698,14 +333,14 @@ verifican por separado.
 | FEM 3D | tracción máxima por perno, presión de contacto, von Mises promediado en la placa, soldadura por zona | AISC J3.6, J8, J2.4 / criterio del programa |
 
 Opciones globales: concreto fisurado/no fisurado, condición A/B de refuerzo
-suplementario, diseño sísmico (factor 0.75 de ACI 17.10.5.2), concreto liviano λa,
+suplementario, diseño sísmico (ACI 17.10 por combinación, ver *Diseño sísmico*), concreto liviano λa,
 y descuento de la fricción placa-mortero del cortante en pernos.
 
 ---
 
 ## 3.bis  Memoria detallada (el "modo CalcPad")
 
-La pestaña **Memoria detallada** muestra el cálculo completo paso a paso. Cada línea
+La pestaña **Memoria** muestra el cálculo completo paso a paso. Cada línea
 tiene cuatro partes:
 
 ```
@@ -719,8 +354,7 @@ de la tabla de verificaciones no pueden divergir. Todo sale en las unidades de
 trabajo del proyecto, y las verificaciones aparecen marcadas con su D/C en verde o
 rojo dentro de la sección que les corresponde.
 
-Se incluye como anexo en los tres reportes (se puede desactivar con la casilla de la
-pestaña) y hay un botón para copiarla al portapapeles.
+Se incluye como anexo en los reportes (PDF y Word).
 
 ## 4. Salidas
 
@@ -733,7 +367,7 @@ pestaña) y hay un botón para copiarla al portapapeles.
   contacto y deflexión, y anexo con planta y elevación.
 - **Imágenes PNG** sueltas.
 - **Modelo 3D para Gmsh/CalculiX** (`.geo` y `correr_3d.py`).
-- **Proyecto `.pbase`** (JSON legible) para reabrir o correr por lotes.
+- **Proyecto `.scp`** (JSON legible) para reabrir o correr por lotes.
 
 Todos los reportes salen en el sistema de unidades que haya elegido en la pestaña
 Proyecto, incluida la tabla de verificaciones.
@@ -761,47 +395,47 @@ Léalas antes de firmar nada con esto.
    placa, anclajes post-instalados adheridos, ni el refuerzo del pedestal.
 7. El modelo 3D es **lineal elástico** con contacto y pernos unilaterales (resortes). No hay
    plasticidad ni pandeo; la rigidez del cordon es una idealizacion.
-8. Para diseño sísmico, ACI 17.10 además exige que el anclaje sea gobernado por la
-   fluencia dúctil del acero; el programa aplica el 0.75 pero **no** verifica ese
-   requisito de jerarquía por usted.
+8. Diseño sísmico: el programa no calcula QE (viene del modelo del edificio), no suma por usted las fuerzas de las
+   conexiones de riostras (AISC 341 D2.6a/b) ni verifica la opción 17.10.5.3(c) (elemento que no fluye); la jerarquía
+   dúctil del anclaje (17.10.5.3(a)) se verifica solo si se activa.
 
 ---
 
 ## 6. Estructura del código
 
 ```
-run.py                  punto de entrada (GUI / lote / autopruebas)
-selftest.py             45 casos de prueba del motor
-placabase/
-  units.py              sistema de unidades configurable (UnitSet)
-  materials.py          aceros, varillas, electrodos, geometría de pernos
-  shapes.py             catálogo AISC integrado + importador de la base oficial
-  model.py              dataclasses del proyecto, serialización .pbase
-  geometry.py           contornos, rotación, disposición de pernos, llave,
-                        rigidizadores, detección de interferencias
-  design.py             aplastamiento, espesor, soldadura, llave, rigidizadores
-  anchors.py            ACI 318-19 Cap. 17 y AISC J3
-  params3d.py           brazo del cortante, modulo de balasto y rigidez del perno del modelo 3D
-  fem_checks.py         verificaciones FEM a partir del 3D (Fem3D, fem_bolt/press/vm/weld)
-  mesh3d.py             modelo sólido 3D: .geo de Gmsh, .inp de CalculiX y pipeline
-  view3d.py             lectura del .frd, dibujo 3D y von Mises promediado
-  plan3d.py             placa aislada en planta (mapas de la memoria)
-  rep3d.py              empaqueta el resultado 3D (Fem3D, imagenes) para el veredicto
-  weldfe.py             soldadura como conectores entre cuerpos separados
-  explain.py            registro de ecuaciones para la memoria detallada
-  draw.py               planta, elevación y detalle del rigidizador
-  report.py             PDF y DOCX
-  weld3d.py             postproceso 3D: pernos, contacto y soldadura (fusionado)
-  dialogs.py            seccion personalizada y biblioteca de materiales
-  data/aisc_shapes.json catalogo AISC integrado (1,660 perfiles)
-  ui.py, ui_widgets.py  interfaz PySide6
-ejemplos/               tres proyectos resueltos
+run.py                  punto de entrada del motor (--serve / lote / autopruebas)
+selftest.py             casos de prueba del motor (placa base); al final corre selftest_nodes.py y selftest_ops.py
+selftest_nodes.py       pruebas de los nudos (operaciones, verificaciones, secciones libres, materiales, plantillas)
+selftest_ops.py         pruebas de las operaciones generales, la API JSON, el espacio de trabajo y el servidor local
+tools/                  make_logo.py (logo e iconos), make_examples.py (ejemplos), node_presets.py (nudos de prueba)
+electron/
+  main.js, preload.js   proceso principal (arranca el motor, ventana, diálogos de archivo) y puente seguro
+  renderer/             interfaz: index.html, css/app.css, js/ (home, editor, opdialog, bpform, libraries, viewer…), vendor/ (three.js)
+  tests/smoke.js        prueba de humo con la aplicación real (Playwright)
+steelconpro/
+  api.py                funciones que expone el motor a la interfaz (libros, operaciones, malla 3D, verificación, FEM, informes, espacio de trabajo)
+  server.py             servidor HTTP local (127.0.0.1, con token) que despacha api.py
+  scene3d.py            escenas 3D (mallas por pieza) que el visor three.js dibuja
+  units.py, materials.py, shapes.py, model.py, geometry.py, design.py, anchors.py   núcleo de la placa base (DG1, ACI 318)
+  mesh3d.py, weldfe.py, weld3d.py, fem_checks.py, view3d.py, rep3d.py, params3d.py  modelo sólido 3D (Gmsh + CalculiX) y su postproceso
+  explain.py, draw.py, report.py   memoria detallada, dibujos, PDF y DOCX
+  sections.py           secciones libres: propiedades exactas (polígonos, círculos, plástico), plantillas del Section Designer
+  templates.py          plantillas del usuario
+  conn/specs.py         datos del nudo (Member, Operation, Load, Nodo) y listas de operaciones
+  conn/ops.py           operaciones generales: placa, pernos, soldadura, corte (geometría, dependencias, verificaciones)
+  conn/assembly.py      geometría 3D del nudo: secciones, recorte contra el principal, herrajes, cartelas
+  conn/baseplate.py     la placa base como operación (proyecto derivado para el motor DG1/ACI/FEM)
+  conn/checks/          verificaciones por código AISC 360-22 de cada operación (motores de fórmulas cerradas y adaptadores)
+  conn/fem/             modelo 3D y escena (miniaturas); malla, CalculiX y resultados
+  data/                 catálogo AISC (1,660 perfiles), esquema de los datos de la placa base, logotipos e iconos
+ejemplos/               tres placas base resueltas y cuatro conexiones de nudo
 ```
 
-Para tocar el motor sin abrir la GUI: `python run.py --selftest` corre los casos y
+Para tocar el motor sin abrir la interfaz: `python run.py --selftest` corre los casos y
 verifica, entre otras cosas, que sin 3D el veredicto sea PENDIENTE y que con 3D (simulado) las fuerzas de
 los pernos salgan de el; con `--3d` (o `python selftest.py --3d`) corre ademas el analisis solido de PB-01, la traccion pura
-y el respaldo fusionado. `python run.py proyecto.pbase --3d carpeta --pdf memoria.pdf` hace el calculo
+y el respaldo fusionado. `python run.py proyecto.scp --3d carpeta --pdf memoria.pdf` hace el calculo
 completo por lotes.
 
 ---
@@ -810,9 +444,13 @@ completo por lotes.
 
 | Archivo | Caso | D/C | Gobierna |
 |---|---|---|---|
-| `PB-01_W14X90.pbase` | W14X90, 22×22×2", 8 pernos Ø1¼", llave de corte | 0.750 | distancia al borde |
-| `PB-02_HSS12_rigidizada.pbase` | HSS12X12X½, 24×24×2", rigidizadores perimetrales, soldadura CJP | 0.949 | esbeltez del rigidizador |
-| `PB-03_poste_circular.pbase` | Pipe/HSS16 sobre placa circular Ø30", 12 pernos Ø1½" con gancho en J | 1.000 | aplastamiento del concreto |
+| `PB-01_W14X90.scp` | placa base: W14X90, 22×22×2", 8 pernos Ø1¼", llave de corte (archivo de la versión anterior: abre como conexión con la operación de placa base) | 0.750 | distancia al borde |
+| `PB-02_HSS12_rigidizada.scp` | HSS12X12X½, 24×24×2", rigidizadores perimetrales, soldadura CJP | 0.949 | esbeltez del rigidizador |
+| `PB-03_poste_circular.scp` | Pipe/HSS16 sobre placa circular Ø30", 12 pernos Ø1½" con gancho en J | 1.000 | aplastamiento del concreto |
+| `CN-01_columna_con_vigas.scp` | columna W14X90 intermedia con cuatro vigas (placa extrema extendida, doble ángulo, placa simple, alas soldadas) y una diagonal con cartela | — | verificación por código |
+| `CN-02_viga_con_secundarias.scp` | viga principal W24X55 con tres secundarias (placa extrema a ras, placa simple, doble ángulo esviada 60°) | — | verificación por código |
+| `CN-03_cordon_con_diagonales.scp` | cordón HSS10X10 con dos diagonales en V y un montante, cartela atornillada | — | verificación por código |
+| `CN-04_columna_con_placa_base.scp` | columna W14X90 sobre placa base (datos de PB-01) con una viga a cada lado y una diagonal con cartela | 0.800 | verificación por código |
 
 ---
 
@@ -823,7 +461,7 @@ una herramienta de cálculo, no un sustituto del criterio profesional.*
 ## Modelo solido 3D: como se lee la soldadura
 
 Con el modelo de **conectores** (predeterminado) la fuerza del cordon se lee directamente de los resortes
-entre el perfil y la placa (ver "Soldadura perfil-placa" arriba). Como en la DG1, la compresion se transmite
+entre el perfil y la placa. Como en la DG1, la compresion se transmite
 por contacto y el cordon se verifica a traccion y cortante: f = raiz(max(f_n,0)² + f_l² + f_t²) por unidad
 de longitud de cada linea, contra la resistencia del metodo vectorial de AISC J2.4 (con el incremento
 direccional si esta activado en la pestaña Soldadura) y, con la suma de las lineas de la pared, contra la
@@ -844,3 +482,127 @@ zona sin soldar transmite igual; por eso se prefiere el modelo de conectores.
 Verificacion: la reaccion del concreto menos la traccion de los pernos cierra con Pu; con conectores,
 ademas, el contacto menos la traccion de los cordones cierra con Pu y la suma del cortante de los cordones
 cierra con V.
+
+
+## Edición libre de las conexiones y malla del FEM
+
+- Las conexiones tipo tienen sus medidas editables: placa simple (alto, ancho, filas × columnas, desplazamiento), doble ángulo (piernas y largo), asiento (piernas y ancho) y placa extrema (ancho, alto, gramil y posición de cada fila de pernos).
+- **Convertir en piezas editables** (placa extrema a ras y extendida): la conexión se reemplaza por una placa sobre el extremo del miembro, la soldadura de contorno y un grupo de pernos por fila, con los mismos pernos que la original. Desde ahí se edita cada pieza (forma, aberturas, pernos, soldaduras).
+- Pestaña **FEM**: *Configuración del análisis FEM* (calidad y tamaño de malla, contacto, plasticidad, modelo y criterio de soldaduras) y **Generar malla y ver en el visor** (genera solo la malla con Gmsh, la del modelo único, y la muestra en el visor sin resolver). El análisis completo se ejecuta con «Calcular».
+
+## Tipologías de nudo y orden de las operaciones
+
+- **Nueva conexión** (el «+» de las pestañas de conexión y «Nuevo proyecto») ofrece: *En blanco*, **Plato base** (columna sobre placa base con diagonales y cartelas), **Nodo de columna intermedia o superior** y **Nodo de vigas** (dos miembros que se cruzan). Cada una arma los miembros, las operaciones y unas cargas de partida; todo queda editable. Los campos con unidades del formulario están en las unidades del proyecto que se crea (también desde el inicio).
+- Las operaciones se aplican **en el orden de la lista** (flechas de subir y bajar en el árbol). Un miembro puede tener varias conexiones: crear una nueva ya no borra la anterior.
+- El miembro conectado se mueve sobre su propio eje con *Desplazamiento sobre su eje* (reemplaza al retranqueo del extremo).
+- **Soldadura**: se elige un elemento principal (miembro, placa o ángulo) y cualquier número de elementos a los que se suelda, cada uno por la cara que toca o la que se elija. En las conexiones a momento se dibuja la soldadura de la viga y se elige su tipo por cara (ala superior, ala inferior y alma).
+- Placa extrema y asiento: *Alinear la placa a* la cara del principal, al miembro conectado o a otro miembro. Cartela: largo, ancho de la base, ancho de la punta y corte de esquinas.
+- **Cubo de vistas** (arriba a la derecha del visor, en lugar de los botones Iso / Planta / Frontal / Lateral): tocar una cara da esa vista (superior, inferior, frontal, posterior, izquierda, derecha); tocar una arista o una esquina da una vista oblicua con giro libre; el botón de la casa vuelve a la isométrica.
+- **Ratón en el visor**: botón izquierdo = mover (pan); rueda apretada = girar; rueda = zoom; **botón derecho** = menú con las acciones del miembro (editar, agregar operación, designar como principal, eliminar), de la operación (editar, subir, bajar, agregar, eliminar) o del espacio vacío (agregar operación o miembro, ajustar, vista isométrica).
+- **Plano de trabajo** (operación, en «Referencias»): plano con su ubicación en el espacio (punto y normal por azimut y elevación) que se dibuja translúcido. **Alinear cara** (solo con clic derecho sobre un miembro conectado → «Alinear una cara a…»): mueve el miembro, con su conexión, hasta que una de sus caras (ala, alma o extremo) quede en el plano de la cara de otro miembro, de una placa o de un plano de trabajo, a la distancia que se indique; se puede crear el plano nuevo desde la misma ventana.
+
+- **Placa simple en dos placas:** la casilla «Dos placas, arriba y abajo» (aparece solo cuando el soporte es vertical, con «Hasta el interior de las alas») saca la viga del principal, deja la placa de pernos y agrega una placa arriba y otra abajo, soldadas al alma y a las alas del principal; se controlan la distancia libre entre ellas y su espesor.
+
+- **Soldadura revisada:** el espesor de las verificaciones (cateto mínimo y máximo) sale de las partes realmente unidas (cara de ala o alma, placa o ángulo) y se verifica cada elemento al que se suelda; el formulario muestra los espesores y el cateto mínimo AISC J2.4 con un botón para usarlo; no se repiten elementos en «Se suelda a»; un ángulo o placa se suelda por la cara donde se apoya; el orden de cálculo respeta las dependencias de la soldadura.
+- **Recorte con soldadura:** la operación «Recorte contra otro elemento» tiene la opción «Soldar el contorno del miembro recortado» (cateto y tipo propios).
+- **Placa de corte con dos placas (arriba y abajo):** la placa de corte se apoya entre las dos placas y se suelda a ellas; las placas quedan por defecto alineadas con el centro de las alas de la viga conectada (distancia ajustable) y se sueldan a la columna con su propio cateto.
+- **Soldaduras:** en todas las operaciones con soldadura se elige el tipo (filete, CJP o PJP) y, para filete, el lado (ambos, solo lado 1 o solo lado 2; en las alas de la viga, 1 = exterior y 2 = interior). Ya no se dibuja cordón en el canto de las alas.
+- **Revisión de geometría:** pestaña «Geometría» del panel derecho (y `geometry_check` en la API): piezas que se cruzan, cordones que no tocan a sus dos piezas, pernos fuera de pieza / con agarre incompleto / sin distancias mínimas, piezas sin unión al principal y recortes que eliminan toda la pieza. `python3 tools/geocheck_ejemplos.py` la corre sobre los ejemplos y `python3 tools/barrido_geometria.py` sobre un barrido de conexiones, perfiles y orientaciones.
+- **Cartelas:** se recortan contra el miembro principal (no lo atraviesan) y se sueldan a él; la diagonal inclinada se retrasa hasta no penetrar el principal; una diagonal tubular lleva ranura para la cartela; la cartela soldada al miembro lleva sus cordones.
+- **Recorte de placas:** «Recorte contra otro elemento» también corta una placa con el plano de una cara (más holgura); por defecto se conserva el lado donde está la placa y se puede invertir. Sus bordes, cordones y pernos usan el contorno recortado.
+- **Biblioteca de ejemplos típicos de edificios:** `ejemplos/TP-V01…V30` (vigas: placa simple, doble ángulo, asiento, placa extrema, alas soldadas, nudos de 2–4 vigas, esviajes y pendientes), `TP-A01…A30` (arriostramientos, cartelas de esquina, chevron/K/X, armaduras, tipologías de nudo) y `TP-G01…G16` (empalmes, rigidizadores, cap plate, ménsula, rodilla de pórtico, placas con huecos y recortes, modos de soldadura); cada carpeta de generador (`tools/ejemplos_*.py`) y su `TP-*_INDICE.md` los describen. `python3 tools/capturas_ejemplos.py <carpeta>` genera una captura por ejemplo y un tablero.
+- **Bloque de concreto** (Referencias): soporte para placas, ángulos y pernos (anclajes); **asiento rigidizado** (casilla en el asiento); recorte contra el volumen de otro elemento; placas sobre tubos redondos por nervio sobre la generatriz; cartela central de X; diagonales de ángulo y canal.
+- **Rotaciones liberadas en el nudo:** cada miembro conectado puede liberar T, My y Mz en su extremo del nudo (automático según la conexión: placa simple, doble ángulo, asiento y cartelas no transmiten momento; placa extrema y alas soldadas sí). Un giro liberado queda en 0 (bloqueado en «Cargas»), no entra al equilibrio ni a las verificaciones, y se conserva el momento de la excentricidad respecto del eje del principal. Los valores de las cargas son siempre los del extremo que llega al nudo (sin trasladarlos por el largo del miembro); las flechas se dibujan en el extremo opuesto por claridad.
+- **FEM en el visor:** el botón «Calcular» es grande y está arriba del panel derecho. Al pulsar «Ejecutar análisis» aparecen en la barra superior del visor el botón de la malla y los cortes del tramo modelado (rectángulos magenta «Corte FEM · miembro»); al terminar, los selectores de caso, resultado, deformada y pieza. Se quitaron las secciones «Ver el modelo mallado» y «Ver resultados» del panel del nudo; cualquier cambio del modelo oculta de nuevo las herramientas.
+- **Placa base:** opción «Soldadura de la columna a la placa» («Modelar aquí» / «No modelar»: la define la operación de soldadura) y cordones de los rigidizadores modelados (rigidizador–placa y rigidizador–columna) en el visor y en el FEM de la placa base. El FEM del nudo no incluye la placa base (se analiza aparte): sin resortes solo-compresión ni anclajes embebidos en ese FEM un apoyo rígido permitiría tracción en la placa.
+- **Recortes y posiciones:** el recorte puede soldarse (solo donde la pieza toca al elemento que corta) para miembros, placas y ángulos, contra una cara, el volumen de otro elemento o a inglete; las placas y los ángulos pueden referenciar su posición a la cara de otro elemento.
+
+## Modelo único, largo automático y un solo botón de análisis
+- **Un solo botón de análisis:** «Calcular» (arriba del panel derecho) hace las verificaciones de fórmulas cerradas y lanza el análisis del modelo de placas con CalculiX para todos los casos de carga (en segundo plano); al terminar, el visor pasa a la malla con el esfuerzo de von Mises sobre la deformada (ver «Análisis del modelo de placas»). El botón de la pestaña FEM solo genera y muestra la malla. Los botones de la malla y los selectores de caso, resultado, deformada y pieza están en la barra superior del visor. Un cambio del modelo descarta la malla o los resultados mostrados y los análisis en curso.
+- **Un solo modelo FEM con placa base:** el FEM del nudo incluye la placa base y sus rigidizadores, con los cordones de la columna y de los rigidizadores. **El concreto no se malla**: bajo la placa hay resortes solo-compresión contra un suelo fijo (un resorte por nodo de la cara inferior; módulo de balasto kv = E/ancho de la placa, con E = 57000·√f'c) y los anclajes son resortes axial (EA/L del largo embebido `hef`, hasta 36 in) y de cortante hacia un punto fijo (se verifican como pernos A307). Condiciones: la placa va en el principal, del lado que equilibra, y no está inclinada; si no, el nudo se apoya en el extremo del principal y una nota lo dice. La llave de corte no se modela (el cortante lo toman los anclajes). Ya no hay un análisis FEM aparte de la placa base en la interfaz.
+- **Largo automático:** ya no se edita el largo de los miembros (ni el del principal, ni el «largo modelado» del FEM). Lo fija `Nodo.auto_len()`: el mayor entre 60 in, el doble del mayor peralte o ancho de los perfiles del nudo y lo que pidan las placas y cartelas. El largo dibujado es el que se malla (no hay recortes aparte ni planos de corte del FEM).
+- **Modelo de placas (cascarones):** el modelo FEM es de PLACAS, como en IDEA StatiCa: cada pieza se reduce a su superficie media con su espesor (`conn/fem/shellmesh.py`): alas y alma de un perfil I, paredes de un HSS, piernas de un ángulo, placas planas y cartelas (con sus recortes y huecos) y tubos redondos como facetas sobre el radio medio. Los bordes que apoyan contra la superficie de otra placa (alma contra ala, placa soldada contra ala, pared contra pared) se llevan a su superficie media para que compartan arista (malla conforme, unión continua); los agujeros de pernos y anclajes se abren en cada placa que atraviesan. El mallado es de cuadriláteros (Gmsh en un proceso hijo, `run.py --meshs`, 1 hilo). Solo se unen así las placas de una misma pieza o de piezas soldadas entre sí (hay un cordón entre ellas): el talón de un ángulo atornillado que apoya contra el soporte no se suelda. Los cordones son la continuidad de la arista compartida. CN-04 pasa de ~260 000 nodos (sólidos) a ~7 800 (placas).
+
+## Unión de miembro con miembro
+- **`Member.attach_to`** («Se une a» en la ficha del miembro): un miembro puede llegar a otro miembro y no solo al principal. `pos`, `off` y `off2` se miden desde el INICIO del miembro de apoyo y en sus ejes (el eje del apoyo y sus ejes de sección). Sirve para armaduras, torres y cordones paralelos: p. ej. un travesaño que llega al cordón de una cara y se recorta contra el cordón vecino (operación de recorte «contra el volumen de otro elemento», con soldadura de contorno).
+- El motor arma los miembros con cada padre antes que sus hijos (`Nodo.member_order`); un ciclo, un nombre inexistente o el principal como `attach_to` se tratan como llegada al principal. Renombrar un miembro actualiza a los que llegan a él; al eliminarlo, sus hijos pasan a llegar a su apoyo (conviene revisar su posición). La longitud del principal solo cuenta los miembros que llegan a él.
+- **Límites:** las conexiones de catálogo (placa simple, doble ángulo, asiento, placa extrema, alas soldadas, cartelas) solo se arman contra el principal: en un miembro que llega a otro se ignoran con una nota y la interfaz lo avisa; se unen con operaciones generales (placas, ángulos, pernos, soldaduras y recortes). El análisis nodal usa el punto global de llegada como brazo de las cargas (el inicio del apoyo se estima con su separación `gap`). 
+- Ejemplo `TP-G22_torre_cuatro_tubos_sobre_placa` (placa con esquinas redondeadas, cuatro cordones, dos aros de travesaños) y prueba `selftest_miembro_a_miembro.py`.
+
+## Corte en boca de pez (tubo redondo contra tubo redondo)
+- El recorte «contra el volumen de otro elemento» de un tubo redondo (HSS redondo, Pipe, barra) contra un tubo redondo se hace con el **cilindro** del otro tubo (`Prism.cut_cyls` = (punto del eje, eje, radio, extremo)): cada generatriz del tubo se corta donde cruza el cilindro (al inicio se queda lo que está después de la salida, al fin lo que está antes de la entrada), el extremo se alarga lo necesario para que la boca llegue a todo el cilindro, y la tapa del extremo es la franja de la superficie del cilindro entre la curva exterior y la interior. Vale para tubos perpendiculares, inclinados o con pendiente; la holgura `trim_gap` es el radio extra del cilindro de corte (positiva separa, negativa penetra).
+- La **soldadura de contorno** (`trim_weld`) sigue la curva de intersección: sus tramos tienen los dos extremos sobre la pared exterior del tubo y sobre el cilindro (sin la holgura de antes: ya no hace falta un `trim_gap` negativo), con normales hacia el rincón. El revisor de geometría (`prism_mask`/`prism_dist`), el comprobador de mallas cerradas, el mallador sólido (resta del cilindro) y el modelo de placas (facetas con la arista recortada) entienden el corte.
+- Solo para tubos redondos contra tubos redondos; con otras secciones el recorte contra un volumen sigue acortando el miembro por su extremo. Ejemplo `TP-G22` (aros de travesaños y una diagonal por cara con boca de pez en los dos extremos) y pruebas en `selftest_miembro_a_miembro.py`.
+
+## Flechas de carga
+- Toda flecha de fuerza (cargas de los miembros, cargas del nudo y reacciones) **nace en el elemento**, en su punto de aplicación (extremo libre del miembro), y **sale hacia afuera en el sentido de la fuerza**; su rótulo queda más allá de la punta. Los momentos siguen dibujándose como arcos alrededor del punto. **El tamaño de las flechas es fijo**: depende del tamaño del elemento donde se aplican (0.6 × su dimensión mayor, acotado entre 0.14 y 0.3 de la diagonal del conjunto), nunca del valor de la fuerza; el valor va solo en el rótulo.
+
+## Modo alámbrico del visor
+- Botón «Modo alámbrico» (barra del visor): oculta las piezas sólidas y dibuja **cada miembro como su eje** (línea; el principal en azul oscuro, los demás en azul) y el **nudo de análisis como una esfera naranja** con su rótulo, en el origen de las posiciones (`pos = 0` sobre el principal). Los puntos donde un miembro llega a su apoyo fuera del nudo llevan un punto. Se elige un miembro haciendo clic en su eje.
+- Se ven las **cargas** de los miembros (en el extremo libre, como siempre) y las **resultantes del equilibrio dibujadas en el nudo**: la **reacción** del principal (verde, fuerza y momento) y la **resultante de las cargas** aplicadas (marrón, la suma de las fuerzas y de los momentos respecto del nudo, de sentido contrario a la reacción). La reacción y la resultante se dibujan **en el mismo nudo en los dos modos**: en el modo normal el nudo de análisis se marca con la misma esfera naranja (visible a través del acero) y la reacción ya no se dibuja en el extremo del principal; con placa base la reacción también se dibuja en el nudo. Los botones de cargas y reacciones de la barra siguen mandando.
+- El motor devuelve la geometría en `api.mesh(...)["wire"]` (`Model3D.wire`: nodo y ejes de cada miembro); prueba en `electron/tests/alambrico.js`.
+
+
+## Análisis del modelo de placas (CalculiX) y resumen de resultados
+- **Modelo** (`conn/fem/shellccx.py`): cada placa es un conjunto de elementos S3/S4 con su espesor y el acero de su pieza (normal explícita de la placa en sus nodos; las astillas de área nula se omiten). Las piezas soldadas comparten nodos; si un cordón une piezas que no comparten nodos (placa apoyada de plano, boca de pez), los nodos de una se atan al promedio ponderado de los tres nodos más cercanos de la otra. **Pernos**: el borde del agujero de cada placa del paquete es un cuerpo rígido con su nodo en el eje; resortes de cortante (3500·db² kip/in) entre placas consecutivas y uno axial solo-tracción (EA/L) de cabeza a tuerca. **Contacto** solo-compresión entre placas paralelas de un paquete atornillado. **Concreto**: bajo la placa base o bajo una placa que apoya de plano sobre un «Bloque de concreto», resortes solo-compresión (kv = 57000·√f'c / ancho de la placa); los pernos que entran a un bloque son **anclajes** a punto fijo en su extremo embebido (si la placa NO apoya en el concreto, p. ej. sobre tuercas de nivelación como en TP-G22, trabajan a tracción y compresión). Si el principal llega a una placa apoyada o anclada en el concreto, su extremo no se empotra: el apoyo es el concreto. **Cargas**: las del análisis nodal en el extremo libre de cada miembro (cuerpo rígido); **apoyo**: el extremo del principal que equilibra.
+- **Solución**: problemas lineales con conjunto activo (pernos comprimidos y contactos que se separan se desactivan, con una rigidez residual mínima para que una pieza con una sola fila de pernos no quede como mecanismo) y, si el esfuerzo de von Mises **promediado** en un radio del orden del espesor pasa de φ·Fy, un paso elasto-plástico (límite φ·Fy, 8 minutos como máximo; si no converge se muestran los resultados elásticos con un aviso). La malla se hace una vez y se resuelve cada caso de carga.
+- **Resultados en el visor**: esfuerzo de von Mises en las caras (extrapolado desde los puntos de integración de las dos capas del cascarón), deformación plástica equivalente (límite 5 %) y desplazamiento, sobre la deformada (escala automática ≈ 4 % del tamaño del modelo, o ×1 … ×200), por caso y por pieza.
+- **Verificaciones de los componentes** (`conn/fem/shellchecks.py`): miembros (esfuerzos locales en la zona de la conexión, sin los extremos donde se aplican cargas y apoyos) y placas: von Mises promediado ≤ φ·Fy si todo queda elástico (el pico puntual se informa), o deformación plástica ≤ 5 %; pernos: cortante por plano (J3.6), tracción con cortante concomitante (J3.7) y aplastamiento/desgarramiento en cada placa con la distancia al borde en la dirección de la fuerza (J3.10); soldaduras: fuerza por unidad de largo que transmite la placa junto al cordón (membrana + flexión, repartida entre los cordones de ambos lados) ≤ φ·0.60·FEXX·0.707·w (J2.4); anclajes: acero a tracción, cortante e interacción (ACI 318-19 17.6.1, 17.7.1, 17.8). Por componente se conserva el caso que gobierna. Las fuerzas que se escriben a mano en las operaciones generales siguen usándose en sus verificaciones de fórmulas cerradas.
+- **Resumen estándar** (pestaña Resultados): las verificaciones se agrupan por **categoría** (Miembros, Placas, Pernos, Soldaduras, Anclajes y concreto, Otras) y dentro de cada una por **componente** (pieza, grupo de pernos, par de piezas soldadas u operación de fórmulas cerradas, marcado «FEM» o «fórmulas»), con el D/C máximo y la verificación que gobierna; la vista «Por operación» sigue disponible. El informe PDF/Word incluye las verificaciones del análisis vigente.
+- Pruebas: `selftest_fem_placas.py` (`--rapido` sin CalculiX) y `electron/tests/analisis.js`.
+
+## Claude Desktop (servidor MCP): conexiones por chat
+- **Qué hace:** Claude Desktop puede crear conexiones, modificarlas, analizarlas (fórmulas cerradas y modelo de placas con CalculiX) y darle los resultados, imágenes e informe por chat. Usa la misma API del motor que la interfaz, así que los resultados son los de la aplicación; los proyectos se guardan en su carpeta de trabajo y se abren en la aplicación.
+- **Conectar:** en el inicio, «Asistente → Conectar con Claude Desktop» agrega `steelconpro` a `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`; conserva los otros servidores y deja un respaldo `.bak`) con la carpeta de trabajo actual. Como la aplicación portable se descomprime en una carpeta temporal distinta cada vez, el motor se copia a `%LOCALAPPDATA%\SteelConPro\claude-engine` y Claude Desktop usa esa copia; después de instalar una versión nueva, use «Actualizar la conexión». Reinicie Claude Desktop después de conectar. Sin la interfaz: `SteelConPro-engine.exe --mcp-install`; a mano: `{"mcpServers": {"steelconpro": {"command": "<ruta>\SteelConPro-engine.exe", "args": ["--mcp", "--root", "<carpeta de trabajo>"]}}}`. En desarrollo: `python run.py --mcp`.
+- **Herramientas** (`steelconpro/mcp_server.py`, lógica en `steelconpro/chat.py`): proyectos (`listar_proyectos`, `abrir_proyecto`, `nuevo_proyecto`, `guardar_proyecto`, `listar_conexiones`, `seleccionar_conexion`, `nueva_conexion` con tipología opcional); catálogo (`buscar_perfil`, `tipologias`, `operaciones_disponibles` con parámetros, valores típicos y opciones); modelado (`definir_principal`, `agregar_miembro` / `modificar_miembro` / `eliminar_miembro`, `agregar_operacion` / `modificar_operacion` / `eliminar_operacion`, `configurar_placa_base`, `definir_cargas`, `describir_conexion`, `revisar_geometria`, `analisis_nodal`); análisis (`calcular`, `estado_analisis`, `resultados` por categoría, componente o solo lo que no cumple); salidas (`generar_informe` PDF/Word, `imagen` del modelo o de los esfuerzos, la deformación plástica o el desplazamiento sobre la deformada).
+- **Reglas:** las entradas van en in, kip, kip·in, ksi y grados (Claude convierte si se le dan mm, kN o MPa); los resultados salen en las unidades de la conexión. Cada parámetro se valida antes de aplicarse (perfiles del catálogo, aceros, opciones, miembros existentes): un error vuelve con las opciones válidas para que Claude lo corrija. Después de cada cambio se devuelve la revisión de geometría. `calcular` da en el acto las verificaciones de fórmulas y lanza el análisis de placas en segundo plano; Claude consulta `estado_analisis` hasta que termina y luego pide `resultados`.
+- Si tiene abierta en la aplicación la misma conexión que Claude cambia, vuelva a abrirla para ver los cambios.
+- Pruebas: `selftest_mcp.py` (cliente MCP real por stdio; `--rapido` sin esperar el análisis) y `electron/tests/claude.js` (botón de conexión). El motor compilado se comprueba en GitHub Actions con `--mcp-check`.
+
+## Punto de aplicación de la carga (análisis)
+- En la ficha de cada miembro conectado, «Punto de aplicación de la carga (análisis)»: dónde actúan sus acciones de «Cargas» en el **análisis del modelo de placas**. «En el extremo del elemento»: donde el eje del miembro llega al nudo (los pernos reciben además el cortante por la distancia al nudo). «En los pernos»: en el centro de los pernos que atraviesan al miembro (si es soldado, en el centro de sus cordones). «Automático» (por omisión): en los pernos para placa simple, doble ángulo, asiento y cartelas; en el extremo para placa extrema, alas soldadas y uniones generales.
+- **Solo cambia el análisis**: las flechas del visor (normal y alámbrico) y las verificaciones por fórmulas siguen igual. Ejemplo: viga W18X35 con placa simple de 4 pernos y 30 kip: en los pernos, cada perno toma 7.5 kip (cortante puro); en el extremo, el más cargado toma 31.2 kip.
+- El contacto entre placas atornilladas actúa solo en la dirección normal a las placas (cada resorte va del nodo a su proyección sobre la otra placa): las conexiones atornilladas giran con su flexibilidad real (doble ángulo, placa extrema sobre el alma de una viga) y el cortante lo toman los pernos.
+- En el servidor MCP, el campo `load_at` de `modificar_miembro`.
+
+## Diseño sísmico de conexiones a momento
+- **Ficha de la viga → «Diseño sísmico de la conexión»:** distancia entre rótulas plásticas Lh y cortante de gravedad en la rótula (1.2D + 0.5L + 0.2S). Son los datos de la conexión precalificada (Mpr, Vu = 2·Mpr/Lh + Vgravedad).
+- **Combinaciones con sobrerresistencia:** con el diseño sísmico activo (AISC 341), el generador limita en los casos Ωo el momento de cada miembro a 1.1·Ry·Fy·Z (eje fuerte y débil) y, si la ficha da Lh, el cortante a 2·(1.1·Ry·Fy·Z)/Lh + el cortante de gravedad; el caso lleva «(lím. capacidad)». Antes, con Ωo·QE, se pedía a la viga más momento del que puede desarrollar.
+- **Placa extrema con filas a medida** (`ep_rows`, p. ej. 8 pernos por ala en disposición 8ES): la verificación usa las filas, pfo, pfi y la distancia al borde tal como se dibujan (antes suponía siempre una fila por fuera y una por dentro de cada ala). Sigue siendo la aproximación de T equivalente por fila (sin rigidizadores); para el procedimiento completo use la placa precalificada DG4 (abajo).
+- Prueba: `selftest_sismo_conexion.py` (conexión 8ES armada por chat).
+
+## Reporte de cálculo (PDF y Word)
+- El informe («Informe» → PDF o Word) sigue este orden: **1. Datos de entrada**; **2. Secciones de los perfiles** (dibujo real de cada sección usada, incluidas las del Section Designer, con sus medidas, y una tabla de A, Ix, Iy, Zx y Zy); **3. Modelo del nudo** (isométrico **frontal** y **posterior**, con los nombres de los miembros); **4. Modo alámbrico** (isométrico con los ejes de los miembros, el nudo de análisis, las acciones de los miembros, la reacción y la resultante, uno por caso de carga, y la tabla del equilibrio del nudo); **5. Análisis por elementos finitos** (malla del modelo de placas, **von Mises con la malla** y **deformada con la malla**, con su escala de colores y el valor máximo); **6. Resumen de resultados** (por caso: nodos y elementos, desplazamiento y von Mises máximos; tabla de **placas y miembros** con espesor, Fy, von Mises en la zona de la conexión y pico, σ/φFy, deformación plástica y desplazamiento máximo de cada pieza; **pernos** por grupo y los 40 más exigidos con V, T, φVn, φTn y D/C; anclajes; **cordones** con su fuerza por unidad de largo y D/C); **7. Verificaciones** (D/C), veredicto, casos de carga y avisos; **Anexo A** (ecuaciones) y **Anexo B** (dibujos).
+- Las partes 5 y 6 salen del análisis por elementos finitos vigente: presione **«Calcular»** antes de generar el informe; si no hay análisis, el informe lo dice (y la aplicación avisa al terminar de guardarlo). Con varios casos de carga, el informe trae la malla una vez y los resultados de cada caso.
+- Las imágenes se dibujan en el motor (z-buffer propio y matplotlib), sin depender del visor; la tipografía es DejaVu Sans (acentos y letras griegas). Código: `conn/report_figs.py` (figuras y tablas) y `conn/report_conn.py` (documento); prueba `selftest_reporte.py` (`--rapido` sin CalculiX).
+
+## Caras de los componentes de una sección personalizada (Section Designer)
+- Una sección libre (Section Designer) se arma con componentes (rectángulos, círculos, tubos, polígonos). En las operaciones generales (placa, ángulo, pernos, huecos, recorte, soldadura entre elementos y posición referenciada), el desplegable de caras de un miembro con esa sección lista **todas las caras de cada componente**, con el número que el componente tiene en la lista del Section Designer, y al final las de la envolvente (por compatibilidad con proyectos anteriores):
+  - rectángulo sin girar: `Comp. 5 (Rect.) — Cara +X / −X / +Y / −Y`; rectángulo girado y polígono: `Lado 1, 2, …` (contorno antihorario; la normal sale hacia afuera);
+  - círculo y tubo: `Tangente +X / −X / +Y / −Y` (la cara plana tangente en cada punto cardinal);
+  - **extremos** de cada componente: `Comp. 5 (Rect.) — Extremo inicio / Extremo fin` (la sección del componente en el plano del extremo del miembro). Una «Soldadura de filete entre elementos» de un miembro contra uno de estos extremos rodea la sección del componente (p. ej. soldadura a tope de dos almas, con tipo CJP), no el contorno de toda la sección.
+- La placa se apoya en la cara del componente elegido (por ejemplo, el alma de una de las vigas de una sección doble) y no en la caja envolvente de la sección; la envolvente, además, se calcula ahora respecto del centroide real de la sección (antes suponía la sección centrada en su caja).
+- El nombre de la cara incluye el número y el tipo del componente, no sus medidas: cambiar las medidas de un componente no rompe las operaciones que lo usan; borrar o reordenar componentes sí cambia la numeración.
+- Ejemplo `TP-V45`: empalme soldado de la viga doble 2×HN600×200×11×17 **a capacidad**, como una sola sección con 2 miembros: placa de ala PL 20×360×500 arriba y abajo sobre las dos alas (filete de 16 mm), **soldadura a tope CJP de cada alma contra la de la otra viga** (abertura de raíz de 2 mm) y una placa de alma PL 20×400×500 exterior por alma (filete de 12 mm), adicional. Las alas desarrollan la capacidad con D/C 0.89; con la placa de alma sola, sin la CJP, los filetes darían D/C 1.5 (gobierna el metal base del alma). Su memoria de cálculo a capacidad (PDF con las capacidades de la viga, las fuerzas de diseño, las verificaciones y el reporte del programa anexo) se genera con `python3 tools/memoria_empalme_viga_doble.py salida.pdf`; prueba `selftest_caras_secciones.py`.
+
+## Textos de los formularios de operaciones
+- Los controles segmentados («Función», «Unión al elemento», tipo de recorte) ocupan el ancho del campo y pasan a otra fila si sus opciones no caben (antes se cortaban o se salían del panel); los desplegables «Se une al elemento» y «En la cara» van a ancho completo. `electron/tests/formularios.js` abre los 20 tipos de operación y detecta textos cortados o fuera del panel.
+
+## Empalme de viga con cubreplacas
+- Operación **«Empalme de viga con cubreplacas (momento)»** (grupo «Conexión de momento»): une dos vigas (o columnas) I en línea. Al agregarla, el miembro se alinea con el eje del principal y el principal pasa a terminar en el nudo; la junta tiene una separación (`sp_gap`, 1/4 in por omisión). Si el miembro no sigue al principal, el empalme no se arma y una nota lo dice.
+- **Placas**: una cubreplaca exterior en cada ala y, con la casilla «Cubreplacas interiores», dos más bajo cada ala, a cada lado del alma (libran el filete alma-ala); dos placas en el alma, una a cada lado.
+- **Unión, por separado para las alas y para el alma**: «Atornillada» (dos líneas de pernos en cada ala, `sp_nf` por línea a cada lado de la junta, gramil automático o `sp_gf`; en el alma `sp_cw` columnas a cada lado con las filas que caben) o «Soldada» (filetes en los bordes largos y en el extremo de la cubreplaca sobre cada viga, la exterior 1 in más angosta que el ala; filetes en C de las placas del alma). Con las interiores, los pernos de las alas trabajan en doble cortante. El formulario muestra solo los campos de la unión elegida.
+- **Verificación** (`conn/checks/splice.py`, AISC 360-22 y Manual AISC Parte 12): fuerzas del caso en el extremo del miembro o, con «Diseñar también para esta fracción de la resistencia de la viga» (`sp_cap`), al menos esa fracción de φMn y φVn. Las alas se diseñan para todo el momento (Ff = Mu/brazo + |N|/2); el alma, para el cortante con su excentricidad más la parte del momento que toman sus placas por rigidez en la sección de la junta, Mw = Mu·Iw/(Iw + If) (el análisis del modelo de placas muestra ese reparto). Alas atornilladas: cortante de los pernos, aplastamiento y desgarramiento en el ala y en las placas, fluencia y rotura de las cubreplacas, bloque de cortante (placa y ala), compresión de las placas, flexión de la viga con los agujeros del ala (F13.1) y distancia al borde. Alas soldadas: filetes con los cordones transversales (J2-10), metal base, fluencia, rotura, compresión y tamaños mínimo y máximo del filete. Alma atornillada: pernos en doble cortante (método elástico), aplastamiento y desgarramiento con la distancia al borde en la dirección de la fuerza de cada perno, fluencia y rotura por cortante, bloque de cortante y flexión de las placas, rotura por cortante del alma de la viga. Alma soldada: filetes en C (método elástico con el aumento direccional), fluencia por cortante y flexión de las placas, metal base del alma.
+- **Análisis del modelo de placas**: el empalme se malla y se analiza como las demás conexiones. En el empalme atornillado los pernos coinciden con el cálculo a mano (pernos de las alas 0.54 frente a 0.55). Con las placas del alma soldadas, la fuerza del filete vertical del extremo de las placas sale con picos que oscilan de un elemento al siguiente (efecto del atado de las placas traslapadas sobre el alma) y queda muy por encima del método elástico: tómela como aviso, no como resultado.
+- Ejemplos `TP-V41` (atornillado), `TP-V42` (alas soldadas, alma atornillada) y `TP-V43` (todo soldado, con interiores). `TP-V44`: empalme de una **viga doble** (dos HN600×200×11×17 lado a lado) armado con operaciones generales —cuatro vigas, cubreplacas y placas de alma con «Placa» y sus filetes con «Soldadura de filete entre elementos»— para desarrollar la capacidad de la viga (casos de momento completo y cortante completo); prueba `selftest_empalme.py`; prueba de interfaz `electron/tests/empalme.js`. También por Claude Desktop (`agregar_operacion("Empalme de viga", {...})`).
+
+## Placa extrema precalificada (AISC Design Guide 4: 4E, 4ES, 8ES)
+- En «Placa extrema extendida (momento)», el campo **«Precalificada (AISC Design Guide 4)»** = 4E, 4ES u 8ES arma la conexión de la guía (Murray y Sumner, 2.ª ed., 2003): filas de pernos con pfo, pfi, pb (8ES) y de (0 = los de los ejemplos de la guía: 4E/4ES 2, 2, —, 1.625 in; 8ES 1.75, 1.75, 3, 1.25 in), ancho bf + 1 in y gramil 5.5 in si no se dan, y en 4ES y 8ES los **rigidizadores** triangulares en el plano del alma (hst = pfo + de o pfo + pb + de, Lst = hst/tan 30°, espesor el requerido por (3.15) y (3.16) redondeado a 1/16 in si no se da), soldados al ala y a la placa.
+- **Verificación** (`conn/checks/endplate_dg4.py`, los 20 pasos del capítulo 3): momento de diseño sísmico Muc = Mpe + Vu·Lp con Mpe = 1.1·Ry·Fy·Zx, Lp = min(d/2, 3bf) (4E) o Lst + tp, y Vu = 2·Mpe/Lh + el cortante de gravedad de la ficha de la viga (o el del caso si no se dan); sin la casilla «diseño sísmico», el momento de cada caso. Pernos sin palanca (φMnp = φ·2·Pt·Σh), espesor de la placa por líneas de fluencia (Yp de las tablas 3.1–3.3), cortante en la extensión (4E), rigidizador (espesor y esbeltez), cortante y aplastamiento de los pernos comprimidos en la placa y en el ala de la columna, soldadura del alma, flexión del ala de la columna (tablas 3.4–3.5, con o sin placas de continuidad), fluencia, pandeo y aplastamiento del alma, fuerza de las placas de continuidad y zona del panel (AISC 360-22 J10.6(a)). El rango ensayado (tabla 3.6 cíclico o 3.7) se informa como aviso.
+- **Validación** (`selftest_dg4.py`): reproduce los ejemplos 4.2 (4E A y B), 4.3 (4ES) y 4.4 (8ES) de la guía. Diferencias documentadas: el cortante de los pernos usa Fnv de AISC 360-22 (la guía, las de 1999); en el 8ES la guía redondea Lp ≈ 11.5 in; en el 4E B la guía tiene un error de aritmética en An (6.13 en vez de 5.91 in²); la esbeltez límite es 13.49 (la guía escribe 13.4 y 13.5). Ejemplo: `TP-V39` (8ES del ejemplo 4.4 con diseño sísmico); prueba de interfaz `electron/tests/dg4.js`.
+- **Nudo de pórtico especial** (`conn/checks/smf.py`; grupo «Nudo de pórtico especial (AISC 341)» del resumen), cuando hay placas DG4 con diseño sísmico contra una columna W:
+  - **Columna fuerte–viga débil** (AISC 341-22 E3.4a): ΣM*pc = n·Zc·(Fyc − Prc/Ag) (n = 2 si la columna continúa, 1 si termina en el nudo; misma sección arriba y abajo) frente a ΣM*pb = Σ(Mpe + Vu·(Lp + dc/2)); Prc = la mayor compresión de la columna en los casos Ωo del nudo (o en todos si no los hay).
+  - **Zona del panel** (E3.6e, φv = 1.0): Ru = ΣMuc/(d − tf) − Vc, con Vc = ΣM*pb/H (H = altura del piso de «Diseño sísmico»), frente a Rv de AISC 360-22 J10.6(b) con la deformación del panel (reducido si Prc > 0.75·Py); si no alcanza, el espesor de placa adosada (doubler) que falta. Espesor del alma ≥ (dz + wz)/90 (E3.6e.2).
+  - **Placas de continuidad** (detalle): espesor ≥ 0.5·tbf con viga de un lado o ≥ tbf con vigas a los dos lados (E3.6f.2), ancho bs + twc/2 ≥ bbf/3 y espesor ≥ bs/16 (AISC 360-22 J10.8), esbeltez bs/t ≤ 0.56·√(E/Fy), soldadura al alma para la fuerza Fsu de la guía; las soldaduras a las alas son CJP (E3.6f.3, se informa). Si Fsu > 0 y no hay placas, lo indica. Un par de placas de continuidad sirve a las vigas de los dos lados (misma altura y peralte).
+  - Estas verificaciones se escribieron según AISC 341-22 y AISC 360-22; **no se han validado contra un ejemplo resuelto** (como sí la placa, contra la Design Guide 4).
+- **Plantilla fija «Pórtico especial: placa extrema precalificada (AISC DG4)»**: es un **proyecto favorito** del inicio (Favoritos, carpeta `Plantillas`), que se crea la primera vez que se abre la carpeta de trabajo; si se borra o se quita de favoritos, no se vuelve a crear. No aparece en el diálogo «Nueva conexión». Para un diseño nuevo, duplique el proyecto. Por Claude Desktop: `nueva_conexion(tipologia="smf", parametros={...})`. Contenido (tipología `smf`): columna W y una o dos vigas W a sus alas con placa 4E, 4ES u 8ES diseñada para sismo, placas de continuidad (espesor automático: 0.5·tbf o tbf y ≥ bs/16, redondeado a 1/8 in) y un caso de carga con los momentos de las dos vigas en el mismo sentido (sismo). Parámetros (por Claude Desktop): perfiles, tipo, vigas a los dos lados, nudo de cubierta (la columna termina y se prolonga sobre la viga lo que pida la placa extendida), pernos, espesores, Lh, Vg y altura del piso. Los valores por omisión son los del ejemplo 4.4 de la guía. Ejemplo `TP-V40`; pruebas `selftest_dg4.py` y `electron/tests/plantilla_smf.js`.
